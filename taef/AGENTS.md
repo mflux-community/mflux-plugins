@@ -235,5 +235,5 @@ the workflow itself. It also runs all its jobs once a day. The root `lint.yml` r
 ## Pull requests
 
 - One topic per pull request. Tests, ruff and ty pass.
-- Update `README.md` when a command, option or refusal changes.
+- Update `README.md` and the pages under `docs/` when a command, option or refusal changes.
 - Don't commit personal paths, models, generated images, `.venv*/` or `dist/`.
