@@ -112,6 +112,7 @@ def test_the_skipped_steps_the_real_library_decides_are_the_ones_the_image_recor
         run_command, monkeypatch, tmp_path, coefficients=(0.0, 0.0, 0.0, 0.0, 1e-4), rel_l1_thresh=0.20
     )
     decisions = [step.decision for step in handle.stats.last_generation.decisions]
+    # Exact on purpose: these coefficients price every gated step 1e-4 whatever the random weights measure.
     assert decisions == ["forced", "computed", "skipped", "skipped", "skipped", "forced"], decisions
     assert recorded["teacache_skipped_steps"] == 3
     assert recorded["teacache_active_steps"] == 6
@@ -318,23 +319,41 @@ def _decisions(handle: mlx_teacache.TeaCacheHandle) -> list[str]:
     return [step.decision for step in handle.stats.last_generation.decisions]
 
 
+# The gate signal is float32: the float32 latents promote through the tiny transformer's bfloat16 weights, so no
+# bfloat16 rounding moves the measured change. The exact decision list below does not hang on one weight draw: on the
+# looping fake's keyed weights (mx.random.key(0)) the largest accumulated price is about 0.19 against the 0.25
+# threshold, and the forty weight keys 0 to 39 all gave the same list, with a largest accumulated price of 0.184 to
+# 0.228 (mflux 0.24.0, mlx-teacache 0.18.1). A red list means re-read mlx-teacache's gate and mflux's Qwen forward for
+# what changed, not re-pin the list.
+
+
 def test_qwen_real_apply_commits_what_the_command_records(run_command, monkeypatch, tmp_path: Path) -> None:
     """Bug: the Qwen command and the real library disagree on the apply/generate/commit path: run() reads the stats
     before the wrapped generate_image commits them, the library records one decision per transformer call (two per
-    step), or the image records another variant or threshold than the one the library ran.
+    step), the gate skips a step its accumulator does not allow or computes one it does, or the image records another
+    variant, threshold or skip count than the one the library ran.
 
-    Expected decisions, from mlx-teacache 0.18.1's gate and its qwen-image-2512 calibration:
-    step 0 is forced (and only anchors the signal; a forced step caches nothing), step 1 has no cached residual yet so
-    it computes and seeds, step 5 is forced. Steps 2 to 4 price the measured change after clamping it into the
-    calibrated range (0.081, 0.471): even at the range floor a step costs 0.038, and a single step reaches the 0.25
-    default only from a delta near 0.256. On this tiny transformer (fixed seeds, random weights) the modulated block-0
-    input moves by 0.108, 0.115 and 0.126 on steps 2 to 4; the fit prices them 0.060, 0.066 and 0.076, which
-    accumulate to 0.203, under 0.25, so all three skip: forced, computed, skipped x3, forced."""
+    The window is exact, from mlx-teacache 0.18.1's gate: step 0 is forced (it only anchors the signal; a forced step
+    caches nothing), step 1 has no cached residual yet so it computes and seeds, and step 5 is forced. Steps 2 to 4 are
+    gated: each measures the change of the modulated block-0 input, clamps it into qwen-image-2512's calibrated range
+    and adds the fit's price to an accumulator; a step under the 0.25 default skips and keeps the sum, a step at or over
+    it computes and resets it to 0. On the fake's weights the sum stays under 0.25 through step 4, so all three gated
+    steps skip and the sum rises at each."""
+    threshold = 0.25  # qwen-image-2512's default, which the command runs with when no threshold is passed
     _, handle, out = _run_qwen_with_the_real_library(run_command, monkeypatch, tmp_path, [*QWEN_ARGV, "--make-conf"])
     recorded = json.loads(out.with_suffix(".metadata.json").read_text())
     assert handle.stats.generations == 1
-    rel_l1 = [step.rel_l1 for step in handle.stats.last_generation.decisions]
-    assert _decisions(handle) == ["forced", "computed", "skipped", "skipped", "skipped", "forced"], rel_l1
+    decisions = _decisions(handle)
+    gated = handle.stats.last_generation.decisions[2:5]
+    accumulated = [step.accumulated_distance for step in gated]
+    assert all(step.rel_l1 is not None for step in gated), [step.rel_l1 for step in gated]
+    for step in gated:  # each gated decision agrees with the accumulator the gate kept
+        if step.decision == "skipped":
+            assert 0.0 < step.accumulated_distance < threshold, (decisions, accumulated)
+        else:
+            assert (step.decision, step.accumulated_distance) == ("computed", 0.0), (decisions, accumulated)
+    assert decisions == ["forced", "computed", "skipped", "skipped", "skipped", "forced"], (decisions, accumulated)
+    assert accumulated[0] < accumulated[1] < accumulated[2], accumulated
     assert recorded["teacache_active_steps"] == 6
     assert recorded["teacache_skipped_steps"] == 3
     assert recorded["teacache_threshold"] == 0.25
@@ -370,6 +389,7 @@ def test_both_branches_share_one_decision_and_skip_together(run_command, monkeyp
     _, handle, _ = _run_qwen_with_the_real_library(
         run_command, monkeypatch, tmp_path, QWEN_ARGV, coefficients=(0.0, 0.0, 0.0, 0.0, 1e-4), rel_l1_thresh=0.20
     )
+    # Exact on purpose: these coefficients price every gated step 1e-4 whatever the random weights measure.
     assert _decisions(handle) == ["forced", "computed", "skipped", "skipped", "skipped", "forced"]
     assert block_calls[0] == 12
 
