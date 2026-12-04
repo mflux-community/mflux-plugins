@@ -1,6 +1,6 @@
 # mflux-plugins
 
-[mflux](https://github.com/mflux-community/mflux) is the [MLX](https://github.com/ml-explore/mlx) port of FLUX and other image models for Apple Silicon. These optional add-ons do not belong in mflux itself. Each is its own package, installs next to mflux and leaves mflux's own commands unchanged.
+[mflux](https://github.com/mflux-community/mflux) is the [MLX](https://github.com/ml-explore/mlx) port of FLUX and other image models for Apple Silicon. By default it runs the model in full at every step and shows the image only at the end. These optional add-ons change that, and they do not belong in mflux itself. Each is its own package, installs next to mflux and leaves mflux's own commands unchanged.
 
 You need this if you use mflux and want an image to finish sooner, or want to see it while it is being made.
 
@@ -10,6 +10,8 @@ You need this if you use mflux and want an image to finish sooner, or want to se
 ```bash
 uv tool install mflux --with-executables-from mflux-teacache
 ```
+
+For previews, put `mflux-taef` in place of `mflux-teacache`. Both packages are on PyPI.
 
 ## Plugins
 
