@@ -104,12 +104,14 @@ card declares `Qwen/Qwen-Image-2512` as `base_model`, and put copies of the orig
 ## When the drift test fails
 
 `tests/test_mflux_drift.py` pins mflux's Z-Image `build_parser()`, `main()`, `ZImageCommand.load`,
-`ZImage.generate_image` and `ZImage._predict` by AST digest, and the parts of mflux's Qwen-Image command the plugin calls or wraps
-(`qwen_image_generate.py` and `QwenImage.generate_image`). It also pins the parser's option strings and dests, the
-part of `main()` after `load()` (one row per adapter) and the step signatures, and it checks that the copied block still matches `main()`.
-It also pins mflux's path-resolution rules (`PATH_RESOLUTION_RULES`). Two functions are copied from mflux, not
-imported: `_is_hf_format` (from `PathResolution`) and `_option_was_provided` (from `CommandLineParser`). Both are
-listed in `NOTICE`, and drift tests check that each copy still equals mflux's.
+`ZImage.generate_image` and `ZImage._predict` by AST digest, and the parts of mflux's Qwen-Image command the plugin
+calls or wraps (`qwen_image_generate.py` and `QwenImage.generate_image`). The digests ignore formatting, comments and
+docstrings, and the `build_parser()` pins also ignore plain help strings, so rewording a plain help string does not
+fail the test; a help text built with an f-string still does. It also pins the parser's option strings and dests, the
+part of `main()` after `load()` (one row per adapter) and the step signatures, and it checks that the copied block
+still matches `main()`. It also pins mflux's path-resolution rules (`PATH_RESOLUTION_RULES`). Two functions are
+copied from mflux, not imported: `_is_hf_format` (from `PathResolution`) and `_option_was_provided` (from
+`CommandLineParser`). Both are listed in `NOTICE`, and drift tests check that each copy still equals mflux's.
 Each pinned value is recorded under a label that names the mflux release it was reviewed against. Each label also
 lists the versions that release reports (`REPORTED_VERSIONS`). A value no label holds fails. So does a mix of values
 from different labels, and so does an installed mflux whose version the matched label does not list.
@@ -125,8 +127,12 @@ When an mflux update turns it red:
    parser option that skips or caches steps needs a refusal and an entry in the refusal tests. Code that uses
    something only the newer mflux has must still import and run on the oldest supported release.
 3. If `ZImage.generate_image` changed, bring `FakeZImage.generate_image` in `tests/_fakes.py` in line with it. If
-   `ZImage._predict` changed, bring `LoopingFakeZImage.denoise` in `tests/_fakes.py` in line with how mflux calls it. If
-   `QwenImage.generate_image` changed, do the same for `FakeQwenImage`.
+   `ZImage._predict` changed, or the way `ZImage.generate_image` calls it, bring `PREDICT_KEYWORDS` and
+   `LoopingFakeZImage.denoise` in `tests/_fakes.py` in line with it. `denoise` passes `_predict` the keywords
+   `ZImage.generate_image` passes it, refuses any keyword not in `PREDICT_KEYWORDS`, and supplies each value itself
+   (`compile_predict = not self.ssd_stream`). A new keyword goes into `PREDICT_KEYWORDS` and into `denoise` with the
+   value mflux gives it; when mflux changes a value it passes, change it in `denoise` too. If `QwenImage.generate_image`
+   changed, bring `FakeQwenImage` in `tests/_fakes.py` in line with it.
 4. Record the values the failure messages print under a label naming the mflux release you reviewed
    (`mflux v.0.24.0 released`), with the versions that release reports. A release keeps its label while the package
    supports it. Never record a value without step 1.
@@ -164,7 +170,8 @@ When an mflux update turns it red:
 
 - Runtime dependencies: `mlx-teacache[mflux]>=0.18.1` and `mflux>=0.24`.
 - mlx-teacache's `[mflux]` extra is `mflux>=0.24` with no upper bound, so nothing limits mflux from above. The direct
-  `mflux` requirement is a lower bound only: 0.24 is the first mflux that imports with pillow 13 ([mflux PR 890](https://github.com/mflux-community/mflux/pull/890)).
+  `mflux` requirement is a lower bound only: 0.24 is the first mflux that imports with pillow 13
+  ([mflux PR 890](https://github.com/mflux-community/mflux/pull/890)).
   Never give an mflux requirement an upper bound here, because a newer mflux runs and warns. `tests/test_wheel.py`
   checks this.
 - mlx-teacache 0.18.1 records mflux 0.24.0 as its newest checked release. It prints no warning there. On a newer
@@ -204,7 +211,9 @@ request.
 ## Releases
 
 - The version lives in `pyproject.toml` (`version`); it is not derived from git. A release bumps it in a pull
-  request.
+  request, together with the dated `CHANGELOG.md` heading, which has the form `## [X.Y.Z] - YYYY-MM-DD` (see the
+  newest one in `CHANGELOG.md`). `tests/test_changelog.py` fails when the newest release heading differs from
+  `version` or is in another form.
 - After that pull request merges, the maintainer pushes the tag `teacache-v<version>` on the merge commit. Tags carry
   the plugin's folder name because every plugin in this repository is released on its own.
 - `.github/workflows/teacache-release.yml` refuses a tag that differs from `project.version` in
@@ -212,8 +221,8 @@ request.
   `teacache/`. The `test-wheel` job then installs that wheel into a fresh environment without the lock, so it gets
   the newest mflux and mlx-teacache the requirements allow (what `pip install mflux-teacache` gets), and runs the
   offline test suite against the installed package. There, mlx-teacache's warning about an mflux newer than it has
-  verified stays a warning, as it is for users, instead of failing the run. Only after that does it publish to PyPI through Trusted
-  Publishing and create the GitHub release.
+  verified stays a warning, as it is for users, instead of failing the run. Only after that does it publish to PyPI
+  through Trusted Publishing and create the GitHub release.
 - The tag checks catch mistakes; they are not the access control. That is the `pypi-teacache` environment the
   publish job uses: before the first tag, configure it with a required reviewer and the deployment tag rule
   `teacache-v*`, and keep both.
