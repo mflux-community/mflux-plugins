@@ -1,13 +1,13 @@
 # mflux-teacache
 
-mflux generates images with MLX on Apple Silicon and runs the model's transformer, the large network that does most of the work, in full at every step. TeaCache skips that run when the step's input barely changed and reuses an earlier result, so an image can finish sooner. In the recorded runs, on the settings it was tuned for, the image stayed close to the plain command's, not identical.
+By default, [mflux](https://github.com/mflux-community/mflux) on Apple Silicon runs the model's transformer, its main network, in full at every step. This package adds TeaCache: it skips that run when a step's input barely changed, reusing an earlier result, so an image can finish sooner. On the settings it was tuned for, recorded images stayed close to the plain command's, not identical.
 
 You need this if you run Z-Image or Qwen-Image-2512 with mflux and accept a close image.
 
-- Use `mflux-generate-z-image-teacache` or `mflux-generate-qwen-teacache` in place of the plain command; the other options stay the same.
+- Use `mflux-generate-z-image-teacache` or `mflux-generate-qwen-teacache` instead of the plain command; other options stay the same.
 - A request TeaCache cannot run stops with exit code 2 before any weights load.
 - Read what TeaCache did in each image's metadata.
-- Raise `--teacache-threshold` to skip more steps, at the cost of a less close image.
+- Raise `--teacache-threshold` to skip more steps; the image moves further from the plain command's.
 
 ```bash
 uv tool install mflux --with-executables-from mflux-teacache
