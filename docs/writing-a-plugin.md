@@ -318,7 +318,9 @@ only the plugin's command on your path.
 Each plugin is released on its own:
 
 1. In a pull request, bump `version` in the plugin's `pyproject.toml` and move the `CHANGELOG.md` entries under the
-   new version.
+   new version. The heading reads `## [X.Y.Z] - YYYY-MM-DD`. Where the plugin has
+   `tests/test_changelog.py` (the template has it), that test fails on any other form and when the newest release
+   heading's version differs from `version`.
 2. After it merges, push the tag `<name>-v<version>` on the merge commit on `main`. The tag ruleset decides who may
    push it.
 3. `<name>-release.yml` checks that the tag is `<name>-vX.Y.Z`, that its commit is on `main` and that it equals

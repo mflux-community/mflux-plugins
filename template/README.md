@@ -18,8 +18,9 @@ describes the rules, and [docs/writing-a-plugin.md](../docs/writing-a-plugin.md)
 2. Rename the package folder `src/mflux/extras/myplugin/` to `src/mflux/extras/<folder>/`. Then replace `myplugin`
    with your folder name in every file: the code, `pyproject.toml`, `NOTICE`, the tests, this README and
    `AGENTS.md`.
-3. In `pyproject.toml`, delete the `Private :: Do Not Upload` classifier, rewrite `description`, set
-   `version = "0.1.0"`, put your names in `authors` and `maintainers`, and point the `[project.urls]` links at your
+3. In `pyproject.toml`, delete the `Private :: Do Not Upload` classifier, rewrite `description`, leave
+   `version = "0.0.0"` (your first release pull request sets the version and the dated CHANGELOG heading together),
+   put your names in `authors` and `maintainers`, and point the `[project.urls]` links at your
    folder (`tree/main/<folder>`). Then run `uv lock` in the folder.
 4. Delete the test `test_the_template_wheel_can_never_be_uploaded` from `tests/test_wheel.py`.
 5. Copy `.github/workflows/template.yml` to `.github/workflows/<folder>.yml`. In it, rename `template` to your
