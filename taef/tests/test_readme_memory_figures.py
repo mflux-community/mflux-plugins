@@ -1,5 +1,5 @@
-"""The footprint table in the README's "Memory at 1024×1024" section, and the committed summary next to the records,
-against the committed records in benchmarks/preview-memory-2026-11-17/, read and summarized by
+"""The footprint table on the memory page (docs/memory.md, "Memory at 1024×1024"), and the committed summary next to
+the records, against the committed records in benchmarks/preview-memory-2026-11-17/, read and summarized by
 scripts/bench_preview_memory.py's own code."""
 
 import importlib.util
@@ -11,10 +11,10 @@ from types import ModuleType
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "bench_preview_memory.py"
 RUN = ROOT / "benchmarks" / "preview-memory-2026-11-17"
-README = ROOT / "README.md"
-HEADING = "## Memory at 1024×1024"
+PAGE = ROOT / "docs" / "memory.md"
+HEADING = "# Memory at 1024×1024"
 TABLE_HEADER = "| Model | Setting | Plain command | TAEF command | Preview adds |"
-# The table's rows, in order: the Model and Setting cells as the README prints them, and the run's model and setting.
+# The table's rows, in order: the Model and Setting cells as the page prints them, and the run's model and setting.
 ROWS = [
     ("Turbo", "no flag", "turbo", "default"),
     ("Turbo", "`--low-ram`", "turbo", "low-ram"),
@@ -40,9 +40,9 @@ def _script() -> ModuleType:
 
 
 def _section() -> list[str]:
-    """The lines of the README's section, from below its heading to the next "## " heading."""
-    lines = README.read_text(encoding="utf-8").splitlines()
-    assert HEADING in lines, f"no {HEADING!r} heading in the README"
+    """The lines of the memory page's opening section, from below its title to the next "## " heading."""
+    lines = PAGE.read_text(encoding="utf-8").splitlines()
+    assert HEADING in lines, f"no {HEADING!r} heading on the memory page"
     section = lines[lines.index(HEADING) + 1 :]
     return section[: next((i for i, line in enumerate(section) if line.startswith("## ")), len(section))]
 
@@ -61,7 +61,7 @@ def _table() -> list[list[str]]:
 
 
 def test_every_readme_footprint_equals_the_median_of_the_committed_records() -> None:
-    """Bug: a README cell is typed by hand and differs from the records by a hundredth (5.63 for 5.64), a row's
+    """Bug: a memory page cell is typed by hand and differs from the records by a hundredth (5.63 for 5.64), a row's
     plain and TAEF cells are swapped, a row sits under another setting's label, or "Preview adds" is computed from
     the rounded cells instead of the medians."""
     script = _script()
@@ -82,7 +82,7 @@ def test_every_readme_footprint_equals_the_median_of_the_committed_records() -> 
 
 def test_the_committed_summary_is_what_the_summarizer_prints_for_the_committed_records() -> None:
     """Bug: summary.txt is edited by hand, or a record is added, dropped or changed without the summary being made
-    again, so the file the README cites no longer matches the records beside it."""
+    again, so the file the memory page cites no longer matches the records beside it."""
     script = _script()
     printed = script.format_summary(script.load_records(RUN)) + "\n"  # --summarize prints it with print()
     assert (RUN / "summary.txt").read_text(encoding="utf-8") == printed
