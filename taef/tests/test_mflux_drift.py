@@ -59,8 +59,21 @@ MAIN_17B47E9 = "mflux main 17b47e9, unreleased, reviewed 2026-11-08"
 # preview decodes those latents with its own decoder and never reads the transformer, so the option needs no refusal.
 # The Z-Image command, the callback plumbing and the model-path rules did not move.
 MAIN_E62F996 = "mflux main e62f996, unreleased, reviewed 2026-11-26"
+# Reviewed: 6fd387f, against the e62f996 values, on CPython 3.13. Since e62f996 (the change came with mflux PR 1029),
+# a CLI decorated with GracefulShutdown stops at the next step boundary on SIGTERM. Of the pinned digests only
+# GenerationContext.in_loop and CallbackManager.register_callbacks moved (see CALLBACK_PINS); every other value is the
+# e62f996 one. The same change put the GracefulShutdown.cli_entrypoint decorator on main() of both Z-Image commands;
+# the main() digests leave decorators out, so they did not move. This package's commands do not carry it, so SIGTERM
+# ends them at once, as on 0.24.0. With mflux PR 1039, -q takes more values, and a run without -q may load a
+# pre-quantized copy chosen by the Mac's memory; no pinned part moved.
+MAIN_6FD387F = "mflux main 6fd387f, unreleased, reviewed 2026-12-11"
 # The versions each reviewed source reports. mflux main still reports 0.24.0.
-REPORTED_VERSIONS = {RELEASED_0_24: ("0.24.0",), MAIN_17B47E9: ("0.24.0",), MAIN_E62F996: ("0.24.0",)}
+REPORTED_VERSIONS = {
+    RELEASED_0_24: ("0.24.0",),
+    MAIN_17B47E9: ("0.24.0",),
+    MAIN_E62F996: ("0.24.0",),
+    MAIN_6FD387F: ("0.24.0",),
+}
 
 # The build_parser digests are parser_fingerprint values: they read the options and helper calls, not the wording of
 # help, help_text, description or epilog, so a reworded --help line moves no pin. Every other digest is ast_fingerprint.
@@ -68,11 +81,13 @@ BUILD_PARSER_DIGESTS = {
     RELEASED_0_24: "dd5d356295c7d1b3",
     MAIN_17B47E9: "dd5d356295c7d1b3",
     MAIN_E62F996: "dd5d356295c7d1b3",
+    MAIN_6FD387F: "dd5d356295c7d1b3",
 }
 MAIN_DIGESTS = {
     RELEASED_0_24: "1f3058eda927d0fe",
     MAIN_17B47E9: "1f3058eda927d0fe",
     MAIN_E62F996: "1f3058eda927d0fe",
+    MAIN_6FD387F: "1f3058eda927d0fe",
 }
 # ZImageCommand.load, which _core.run calls for the model: it builds the ZImage, calls VAEDecodeOptions.apply(args,
 # model) and returns the model.
@@ -80,6 +95,7 @@ LOAD_DIGESTS = {
     RELEASED_0_24: "d91dfaa735845a7b",
     MAIN_17B47E9: "d91dfaa735845a7b",
     MAIN_E62F996: "d91dfaa735845a7b",
+    MAIN_6FD387F: "d91dfaa735845a7b",
 }
 # ZImage.generate_image, the method tests/_fakes.py's FakeZImage.generate_image reproduces up to the image record.
 # On mflux main it builds generation_parameters through ZImage._generation_parameters(), which adds
@@ -89,6 +105,7 @@ GENERATE_IMAGE_DIGESTS = {
     RELEASED_0_24: "88204535dc85b78e",
     MAIN_17B47E9: "061ebd266b779369",
     MAIN_E62F996: "0f58ac0d9f35cc5f",
+    MAIN_6FD387F: "0f58ac0d9f35cc5f",
 }
 # ZImage._predict, the factory that builds the denoising step, and the chip check that decides whether mflux compiles
 # that step (mx.compile, except on M1 and M2, and on mflux main at e62f996 also except with --ssd-stream, a change
@@ -99,6 +116,7 @@ PREDICT_DIGESTS = {
     RELEASED_0_24: ("016c64c92ceefbdf", "3264a79fbfa0f1a5"),
     MAIN_17B47E9: ("016c64c92ceefbdf", "3264a79fbfa0f1a5"),
     MAIN_E62F996: ("09a1c99925ad1929", "3264a79fbfa0f1a5"),
+    MAIN_6FD387F: ("09a1c99925ad1929", "3264a79fbfa0f1a5"),
 }
 
 # The Z-Image Turbo command's parts. Its main() parses, warns about --vae-tiling and about the options Turbo ignores
@@ -117,16 +135,19 @@ TURBO_BUILD_PARSER_DIGESTS = {
     RELEASED_0_24: "6e8eafd85a439db2",
     MAIN_17B47E9: "d190cdfd477c548e",
     MAIN_E62F996: "0147c9c9f5b642e4",
+    MAIN_6FD387F: "0147c9c9f5b642e4",
 }
 TURBO_MAIN_DIGESTS = {
     RELEASED_0_24: "11546c660ef3fb41",
     MAIN_17B47E9: "11546c660ef3fb41",
     MAIN_E62F996: "11546c660ef3fb41",
+    MAIN_6FD387F: "11546c660ef3fb41",
 }
 TURBO_LOAD_DIGESTS = {
     RELEASED_0_24: "3441d988220ed998",
     MAIN_17B47E9: "7c89744d5b0f8ce5",
     MAIN_E62F996: "1a9a1a740a1d4f6d",
+    MAIN_6FD387F: "1a9a1a740a1d4f6d",
 }
 # Per pinned Turbo part: the function, the fingerprint its values are, its recorded values, and what to bring in line
 # when it moves.
@@ -156,20 +177,41 @@ TURBO_PINS = {
 # CallbackRegistry.register before CallbackManager.register_callbacks adds mflux's own callbacks (BatterySaver first,
 # MemorySaver last), so the preview runs first in each hook list; GenerationContext.in_loop calls each in-loop
 # callback with keywords and passes denoised only to one that declares it.
+# On mflux main at 6fd387f (the change came with mflux PR 1029) in_loop first checks ShutdownState: only when a
+# shutdown was requested does it call the interruption callbacks and raise StopImageGenerationException, before any
+# in-loop callback runs. It then records the step and its time_steps for a later stop; the subscriber loop and the
+# denoised opt-in did not move. register_callbacks calls ShutdownState.arm() after the MemorySaver and returns the same
+# object as before. ShutdownState does nothing outside a GracefulShutdown context, and this package's commands open
+# none, so the stop check never fires in them and the preview runs as before.
 CALLBACK_PINS = {
     "GenerationContext.in_loop": (
         GenerationContext.in_loop,
-        {RELEASED_0_24: "22531d11c18f9662", MAIN_17B47E9: "22531d11c18f9662", MAIN_E62F996: "22531d11c18f9662"},
+        {
+            RELEASED_0_24: "22531d11c18f9662",
+            MAIN_17B47E9: "22531d11c18f9662",
+            MAIN_E62F996: "22531d11c18f9662",
+            MAIN_6FD387F: "1615123ea97eaef4",
+        },
         "FakeLivePreview.call_in_loop and the order tests in tests/test_run.py",
     ),
     "CallbackRegistry.register": (
         CallbackRegistry.register,
-        {RELEASED_0_24: "88aa95a1710be75f", MAIN_17B47E9: "88aa95a1710be75f", MAIN_E62F996: "88aa95a1710be75f"},
+        {
+            RELEASED_0_24: "88aa95a1710be75f",
+            MAIN_17B47E9: "88aa95a1710be75f",
+            MAIN_E62F996: "88aa95a1710be75f",
+            MAIN_6FD387F: "88aa95a1710be75f",
+        },
         "_core.run, which registers the preview on model.callbacks first",
     ),
     "CallbackManager.register_callbacks": (
         CallbackManager.register_callbacks,
-        {RELEASED_0_24: "ffeeb63f7a540385", MAIN_17B47E9: "ffeeb63f7a540385", MAIN_E62F996: "ffeeb63f7a540385"},
+        {
+            RELEASED_0_24: "ffeeb63f7a540385",
+            MAIN_17B47E9: "ffeeb63f7a540385",
+            MAIN_E62F996: "ffeeb63f7a540385",
+            MAIN_6FD387F: "c19003de3f7e0e2a",
+        },
         "_core.run, which registers the preview before this call so it runs ahead of mflux's callbacks",
     ),
 }
@@ -199,6 +241,13 @@ PATH_RESOLUTION_RULES = {
         (3, "hf_download", "is_hf_format", "Download from HuggingFace"),
         (4, "error", "always", "Path not found"),
     ],
+    MAIN_6FD387F: [
+        (0, "none", "is_none", "Use local filesystem path"),
+        (1, "local", "exists_locally", "Use local filesystem path"),
+        (2, "hf_cached", "is_hf_cached", "Use cached HuggingFace files (no network)"),
+        (3, "hf_download", "is_hf_format", "Download from HuggingFace"),
+        (4, "error", "always", "Path not found"),
+    ],
 }
 # PathResolution._check and _execute, which decide what each rule above tests and does. _core.REVIEWED_PATH_RULES
 # names the rules, not what they do; these two pin that.
@@ -206,11 +255,13 @@ PATH_RESOLUTION_CHECK_DIGESTS = {
     RELEASED_0_24: "b0f9ed4e22018374",
     MAIN_17B47E9: "b0f9ed4e22018374",
     MAIN_E62F996: "b0f9ed4e22018374",
+    MAIN_6FD387F: "b0f9ed4e22018374",
 }
 PATH_RESOLUTION_EXECUTE_DIGESTS = {
     RELEASED_0_24: "c7fd6091bc7ea323",
     MAIN_17B47E9: "c7fd6091bc7ea323",
     MAIN_E62F996: "c7fd6091bc7ea323",
+    MAIN_6FD387F: "c7fd6091bc7ea323",
 }
 
 # Every option string and dest of the Z-Image parser, sorted. build_parser's digest sees only the helper calls it
@@ -237,6 +288,7 @@ OPTIONS = {
     RELEASED_0_24: (OPTION_STRINGS, DESTS),
     MAIN_17B47E9: (OPTION_STRINGS, DESTS),
     MAIN_E62F996: (OPTION_STRINGS, DESTS),
+    MAIN_6FD387F: (OPTION_STRINGS, DESTS),
 }
 # The Z-Image Turbo parser has the same option strings and dests in 0.24.0 (its image helpers take other arguments,
 # which its build_parser digest pins). On mflux main it has --small-text-encoder and --no-small-text-encoder on top, both
@@ -285,6 +337,7 @@ TURBO_OPTIONS = {
     RELEASED_0_24: (OPTION_STRINGS, DESTS),
     MAIN_17B47E9: (TURBO_OPTION_STRINGS_17B47E9, TURBO_DESTS_17B47E9),
     MAIN_E62F996: (TURBO_OPTION_STRINGS_E62F996, TURBO_DESTS_E62F996),
+    MAIN_6FD387F: (TURBO_OPTION_STRINGS_E62F996, TURBO_DESTS_E62F996),
 }
 
 # Per adapter: the mirrored mflux main(), its first statement after the pre-load block, and the digest of everything
@@ -294,12 +347,22 @@ POST_LOAD = {
     "mflux-generate-z-image-taef": (
         z_image_generate.main,
         "model = ZImageCommand.load(args)",
-        {RELEASED_0_24: "812cb2e320c4eaee", MAIN_17B47E9: "812cb2e320c4eaee", MAIN_E62F996: "812cb2e320c4eaee"},
+        {
+            RELEASED_0_24: "812cb2e320c4eaee",
+            MAIN_17B47E9: "812cb2e320c4eaee",
+            MAIN_E62F996: "812cb2e320c4eaee",
+            MAIN_6FD387F: "812cb2e320c4eaee",
+        },
     ),
     "mflux-generate-z-image-turbo-taef": (
         z_image_turbo_generate.main,
         "model = ZImageTurboCommand.load(args)",
-        {RELEASED_0_24: "29bb850d11014ea6", MAIN_17B47E9: "29bb850d11014ea6", MAIN_E62F996: "29bb850d11014ea6"},
+        {
+            RELEASED_0_24: "29bb850d11014ea6",
+            MAIN_17B47E9: "29bb850d11014ea6",
+            MAIN_E62F996: "29bb850d11014ea6",
+            MAIN_6FD387F: "29bb850d11014ea6",
+        },
     ),
 }
 
