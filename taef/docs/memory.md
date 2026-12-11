@@ -34,9 +34,10 @@ above 1 GB.
 
 The figures come from an Apple M1 Max with 32 GB, macOS 27.2.1, Python 3.13.12, MLX 0.32.3, mflux 0.24.0, mlx-taef
 0.9.0 and mflux-taef 0.1.0 plus the unreleased stderr note, at commit
-[`ca9df95`](https://github.com/mflux-community/mflux-plugins/commit/ca9df952d388f16fe7c1701ef9b8671de56dac51). This
-repository differs from that commit only in the script's input checks, its error paths and how it looks up the
-model revision in the cache, and in the wording of the stderr note; nothing on the measured path changed. The run went
+[`ca9df95`](https://github.com/mflux-community/mflux-plugins/commit/ca9df952d388f16fe7c1701ef9b8671de56dac51). The
+plugin's code and the script in this repository differ from that commit only in the script's input checks, its error
+paths and how it looks up the model revision in the cache, and in the wording of the stderr note. The lock has since
+moved to newer MLX and mlx-taef releases, so a run from a current checkout uses those, and its records name them. The run went
 overnight from 2026-11-16 to 2026-11-17 (the summary file gives the first and last start times in UTC) with
 `--ceiling-gib 20`, a 20 GiB limit for the script's watchdog. The script's default is the lower of memory minus 4
 GiB and MLX's recommended working set. Every run was 1024×1024, 8 steps, seed 42, with the prompt "a red apple on
