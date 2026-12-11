@@ -23,7 +23,8 @@ it before you change that folder. Before you write or change a plugin, read `doc
   `uv run --python 3.13 --no-project scripts/check_plugins.py`, and
   `uv run --python 3.13 --no-project scripts/check_skills.py` when a skill changed.
 - A change to a generic part of a plugin (the pyproject tool blocks, the conftest guards, the namespace, wheel,
-  isolation or drift tests, the test or release workflow) is also made in `template/`, in the same pull request.
+  isolation, drift or changelog tests, the test or release workflow) is also made in `template/`, in the same
+  pull request.
 - Releases: a tag `<folder>-v<version>` on `main`, equal to the plugin's `project.version`, publishes through
   Trusted Publishing and the GitHub environment `pypi-<folder>`. Never upload by hand. Before a new plugin's first
   tag, an org admin creates the `pypi-<folder>` environment with a required reviewer, the tag rule for `<folder>-v*`

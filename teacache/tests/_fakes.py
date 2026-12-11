@@ -7,14 +7,17 @@ FakeTeaCache builds its handle with mlx_teacache.testing.fake_handle, and commit
 TeaCacheStats.record and finalize_last_generation, the methods of the public stats type the library's own
 lifecycle uses."""
 
+import ast
 import importlib.metadata
 import inspect
+import textwrap
 import warnings
 import weakref
 from collections.abc import Callable
 from typing import Any, ClassVar
 
 import mlx.core as mx
+import mlx.nn as nn
 import mlx_teacache
 from mflux.callbacks.callback_registry import CallbackRegistry
 from mflux.models.common.compute_precision.compute_precision import ComputePrecision
@@ -30,6 +33,7 @@ from mflux.models.z_image.variants.z_image import ZImage
 from mflux.utils.exceptions import StopImageGenerationException
 from mflux.utils.generated_image import GeneratedImage
 from mflux.utils.image_util import ImageUtil
+from mlx.utils import tree_unflatten
 from mlx_teacache import StepDecision, TeaCacheHandle
 from mlx_teacache.testing import fake_handle
 
@@ -138,6 +142,49 @@ class FakeZImage:
         """No denoising loop and no callbacks: the image is made up, and FakeTeaCache commits its own record."""
 
 
+def redraw_linears(module: nn.Module, key: mx.array) -> None:
+    """Redraws every randomly initialised tensor in module from key, so its weights depend on key alone and no test
+    has to set MLX's global random state. In the tiny Z-Image and Qwen transformers of mflux 0.24.0 those are the
+    nn.Linear weights and biases: their norms start as ones, Z-Image's pad tokens as zeros, and nothing else draws.
+    Each tensor gets its own split key, in named_modules() order, and the distribution nn.Linear's own init uses
+    (uniform in +-sqrt(1 / input_dims)). A bias the model sets to zeros itself (Qwen's norm_out, an
+    AdaLayerNormContinuous, until a checkpoint sets it) is a constant and stays zeros.
+
+    Building the module still draws its discarded default init from the global random state, as any unkeyed draw
+    does; the global state moves on, but nothing here sets it."""
+    linears = [(path, layer) for path, layer in module.named_modules() if isinstance(layer, nn.Linear)]
+    keys = iter(mx.random.split(key, 2 * len(linears)))
+    redrawn: list[tuple[str, mx.array]] = []
+    for path, layer in linears:
+        scale = (1.0 / layer.weight.shape[1]) ** 0.5
+        for name in ("weight", "bias"):
+            tensor_key = next(keys)  # drawn whether used or not, so one layer's bias never shifts another's key
+            if name not in layer or (name == "bias" and not mx.any(layer[name]).item()):
+                continue
+            draw = mx.random.uniform(-scale, scale, layer[name].shape, key=tensor_key)
+            redrawn.append((f"{path}.{name}", draw))
+    module.update(tree_unflatten(redrawn))
+
+
+def predict_keywords(generate_image: Callable[..., Any]) -> set[str]:
+    """The keyword names generate_image passes at its one self._predict(...) call, read from its source; a ** splat
+    counts as a keyword of its own (shown as "**" and the splatted name), since it can carry any. Refuses with a
+    TypeError when the call passes anything by position besides the transformer, a * splat included."""
+    tree = ast.parse(textwrap.dedent(inspect.getsource(generate_image)))
+    calls = [
+        node for node in ast.walk(tree) if isinstance(node, ast.Call) and ast.unparse(node.func) == "self._predict"
+    ]
+    if len(calls) != 1:
+        raise TypeError(f"{generate_image.__qualname__} calls self._predict {len(calls)} times; the fake builds one")
+    (call,) = calls
+    if len(call.args) != 1 or any(isinstance(arg, ast.Starred) for arg in call.args):
+        raise TypeError(
+            f"{generate_image.__qualname__} passes self._predict {[ast.unparse(arg) for arg in call.args]} by "
+            "position; the fake passes the transformer alone"
+        )
+    return {f"**{ast.unparse(kw.value)}" if kw.arg is None else kw.arg for kw in call.keywords}
+
+
 class LoopingFakeZImage(FakeZImage):
     """A FakeZImage that runs mflux's denoising loop for real: the callback context (start, before_loop,
     in_loop, after_loop), self._predict(...) called the way the installed mflux calls it, the scheduler steps. The
@@ -146,15 +193,22 @@ class LoopingFakeZImage(FakeZImage):
     fixed random array (no text encoder).
 
     ssd_stream is False, as on every model mflux's base Z-Image command loads; mflux after 0.24.0 builds the step with
-    compile_predict=not ssd_stream."""
+    compile_predict=not ssd_stream.
+
+    PREDICT_KEYWORDS are the keywords mflux's ZImage.generate_image passes to self._predict on the releases reviewed:
+    none on 0.24.0, compile_predict on main after it (e62f996). denoise reads the keyword names and the call shape (one
+    call, one positional argument) of the installed generate_image's own self._predict call, not its values,
+    and passes those keywords with values it supplies itself (compile_predict = not self.ssd_stream); it refuses with a
+    TypeError when that call passes a keyword outside PREDICT_KEYWORDS, so a new keyword fails here and not only in
+    the drift pins."""
 
     _predict = staticmethod(ZImage._predict)
     ssd_stream = False
     CAPTION_DIM = 32
+    PREDICT_KEYWORDS: ClassVar[frozenset[str]] = frozenset({"compile_predict"})
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        mx.random.seed(0)
         self.transformer = ZImageTransformer(
             dim=64,
             n_layers=2,
@@ -164,6 +218,8 @@ class LoopingFakeZImage(FakeZImage):
             axes_dims=[8, 12, 12],
             axes_lens=[64, 32, 32],
         )
+        # Before set_dtype: the redraw draws float32, and the cast below is what makes the weights bfloat16.
+        redraw_linears(self.transformer, mx.random.key(0))
         self.transformer.set_dtype(mx.bfloat16)  # loaded weights are bfloat16
 
     def denoise(self, *, config: Config, seed: int, prompt: str) -> None:
@@ -173,12 +229,21 @@ class LoopingFakeZImage(FakeZImage):
         negative_encodings = text_encodings if config.guidance > 1.0 else None
         ctx = self.callbacks.start(seed=seed, prompt=prompt, config=config)
         ctx.before_loop(latents)
-        # mflux 0.24.0 calls self._predict(self.transformer); mflux main after it passes compile_predict as well. The
-        # installed ZImage._predict decides, not self._predict, which mlx-teacache may have replaced.
-        if "compile_predict" in inspect.signature(ZImage._predict).parameters:
-            predict = self._predict(self.transformer, compile_predict=not self.ssd_stream)
-        else:
-            predict = self._predict(self.transformer)
+        # mflux 0.24.0 calls self._predict(self.transformer); mflux main after it (e62f996, z_image.py:119) calls
+        # self._predict(self.transformer, compile_predict=not self.ssd_stream). The installed ZImage.generate_image
+        # decides which keywords go, not ZImage._predict's signature or self._predict, which mlx-teacache may have
+        # replaced.
+        passed = predict_keywords(ZImage.generate_image)
+        unknown = sorted(passed - self.PREDICT_KEYWORDS)
+        if unknown:
+            raise TypeError(
+                f"{unknown} would reach self._predict, and LoopingFakeZImage passes only "
+                f"{sorted(self.PREDICT_KEYWORDS)}: bring denoise in line with the installed ZImage.generate_image"
+            )
+        keywords = {}
+        if "compile_predict" in passed:
+            keywords["compile_predict"] = not self.ssd_stream
+        predict = self._predict(self.transformer, **keywords)
         for t in config.time_steps:
             sigma_t = config.scheduler.sigmas[t].reshape((1,))
             noise = predict(
@@ -281,11 +346,12 @@ class LoopingFakeQwenImage(FakeQwenImage):
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        mx.random.seed(0)
         # head dim 128 is what the rotary embedding's axes (16 + 56 + 56) require.
         self.transformer: QwenTransformer | None = QwenTransformer(
             num_layers=2, attention_head_dim=128, num_attention_heads=1, joint_attention_dim=self.JOINT_ATTENTION_DIM
         )
+        # Before set_dtype: the redraw draws float32, and the cast below is what makes the weights bfloat16.
+        redraw_linears(self.transformer, mx.random.key(0))
         self.transformer.set_dtype(mx.bfloat16)  # loaded weights are bfloat16
         type(self).transformer_ref = weakref.ref(self.transformer)
 
@@ -374,7 +440,8 @@ class FakeTeaCache:
     image-to-image run starts at mflux's own init_time_step), with the decisions commit_generation
     describes, and it resolves the default threshold and the variant id from the real
     mlx_teacache.match_variant. Its handle records the library's current decision-rule revision and the installed
-    mflux, as a real one does, unless a test sets decision_rule_revision or mflux_version (None: no package metadata)."""
+    mflux, as a real one does, unless a test sets decision_rule_revision or mflux_version (None: no package
+    metadata)."""
 
     real_signature = inspect.signature(mlx_teacache.apply_teacache)
 

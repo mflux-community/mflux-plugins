@@ -84,8 +84,12 @@ that copies more adds its file there.
 - mflux builds Z-Image's prediction step with `ZImage._predict(transformer)` and wraps it in `mx.compile`, with no
   `inputs` or `outputs`, on M1 and M2 Max and Ultra chips and on M3 and newer chips, but not on base or Pro M1 and M2
   chips (`mflux/models/z_image/variants/z_image.py` and `AppleSiliconUtil.is_m1_or_m2` in
-  `mflux/utils/apple_silicon.py`). CI runs on a base M1, so it never runs the compiled path. A compiled step runs
-  your Python code only while it is traced, not on every step.
+  `mflux/utils/apple_silicon.py`). On mflux's main branch after 0.24.0 (unreleased), `generate_image` passes the
+  `compile_predict` argument of `_predict` as false when `--ssd-stream` is set, and the step then stays eager.
+  `--ssd-stream` is an option of `mflux-generate-z-image-turbo`; the base command this template wraps has no such
+  option. 0.24.0 has neither `--ssd-stream` nor `compile_predict` and compiles on the chips above. CI runs on a base
+  M1, so it never runs the compiled path. A compiled step runs your Python code only while it is traced, not on
+  every step.
 - A plugin that keeps any per-step state (Python values or MLX arrays) or makes a per-step decision must replace
   `_predict` on the instance with an eager factory, as mlx-teacache does. Only a pure, stateless array transform may
   run inside mflux's compiled step; `.item()`, `mx.eval` and writes to outside arrays all fail there. On the chips
@@ -93,10 +97,10 @@ that copies more adds its file there.
   mflux running the same step eagerly.
 - `_predict` is a factory `(transformer, compile_predict=True) -> predict`. mflux calls it once per image as
   `self._predict(self.transformer)` on 0.24.0 and, on mflux's main branch after 0.24.0 (mflux PR 1021), with a
-  `compile_predict` keyword (`self._predict(self.transformer, compile_predict=not self.ssd_stream)`). A replacement must accept
-  that keyword, or every run raises `TypeError`. mflux deletes the step after the loop. Build your step from the
-  `transformer` argument and never close over `model.transformer`, or `--low-ram` keeps the weights alive through the
-  decode. mlx-teacache's `make_teacache_predict_factory` is a worked example.
+  `compile_predict` keyword (`self._predict(self.transformer, compile_predict=not self.ssd_stream)`). A replacement
+  must accept that keyword, or every run raises `TypeError`. mflux deletes the step after the loop. Build your step
+  from the `transformer` argument and never close over `model.transformer`, or `--low-ram` keeps the weights alive
+  through the decode. mlx-teacache's `make_teacache_predict_factory` is a worked example.
 - Don't keep the transformer or step-sized arrays alive in the handle. Holding the model is fine: mflux frees the
   transformer by setting `model.transformer` to `None`. With one seed and `--low-ram` or `--pid-decode`, mflux drops
   the transformer after the denoising loop to free memory before the decode (`mflux/callbacks/callback_manager.py`),
@@ -116,11 +120,13 @@ that copies more adds its file there.
 ## When the drift test fails
 
 `tests/test_mflux_drift.py` pins mflux's Z-Image `build_parser()`, `main()`, `ZImageCommand.load`,
-`ZImage.generate_image`, `ZImage._predict` and `AppleSiliconUtil.is_m1_or_m2` by AST digest. It also pins the
-parser's option strings and dests, the part of `main()` after `load()` and the step signatures, and it checks that
-the copied block still matches `main()`. It pins mflux's path-resolution rules (`PATH_RESOLUTION_RULES`) too. Two
-functions are copied from mflux, not imported: `_is_hf_format` (from `PathResolution`) and `_option_was_provided`
-(from `CommandLineParser`). Both are listed in `NOTICE`, and drift tests check that each copy still equals mflux's.
+`ZImage.generate_image`, `ZImage._predict` and `AppleSiliconUtil.is_m1_or_m2` by AST digest. The digests ignore
+formatting, comments and docstrings, and the `build_parser()` pin also ignores plain help strings, so rewording a
+plain help string does not fail the test; a help text built with an f-string still does. It also pins the parser's
+option strings and dests, the part of `main()` after `load()` and the step signatures, and it checks that the copied
+block still matches `main()`. It pins mflux's path-resolution rules (`PATH_RESOLUTION_RULES`) too. Two functions are
+copied from mflux, not imported: `_is_hf_format` (from `PathResolution`) and `_option_was_provided` (from
+`CommandLineParser`). Both are listed in `NOTICE`, and drift tests check that each copy still equals mflux's.
 Shipped code uses no private mflux name. Each pinned value is recorded under a label that names the mflux release it
 was reviewed against. Each label also lists the versions that release reports (`REPORTED_VERSIONS`). A value no
 label holds fails. So does a mix of values from different labels, and so does an installed mflux whose version the
@@ -158,12 +164,17 @@ When an mflux update turns it red:
 
 ## Dependencies and version pins
 
-- The runtime dependency is `mflux>=0.24`, the first mflux that imports with pillow 13 ([mflux PR 890](https://github.com/mflux-community/mflux/pull/890)). Add your
-  library next to it with its own lower bound.
+- The runtime dependency is `mflux>=0.24`, the first mflux that imports with pillow 13
+  ([mflux PR 890](https://github.com/mflux-community/mflux/pull/890)). Add your library next to it with its own
+  lower bound.
 - A requirement on `mflux` is a lower bound only. Never give it an upper bound here, because a newer mflux runs and
   warns. `tests/test_wheel.py` checks this.
 - Dependencies come from PyPI. Don't add a `sources` table under `[tool.uv]`, or any git or path source, to a committed
   file.
+- Leave `version` at `0.0.0` until your first release pull request, which sets it and the dated `CHANGELOG.md` heading
+  together. A release heading has the form `## [X.Y.Z] - YYYY-MM-DD` (`teacache/CHANGELOG.md` has one).
+  `tests/test_changelog.py` requires `0.0.0` while there is no release heading. After that, the newest release heading
+  must equal `version`, and the test fails on a newest heading in another form.
 - `ruff` and `ty` are pinned exactly. After you change `pyproject.toml`, run `uv lock` and commit `uv.lock`.
 
 ## CI

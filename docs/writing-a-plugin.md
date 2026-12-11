@@ -189,8 +189,9 @@ A plugin can extend only an mflux command that has command steps. In mflux 0.24,
 | `mflux-generate-fibo2-edit` | `Fibo2EditCommand` |
 | `mflux-generate-moss-image` | `MOSSImageCommand` |
 
-The other commands have no steps yet. Among them are the FLUX.1 and FLUX.2 commands, FIBO (`mflux-generate-fibo`), Iris, Ming,
-Qwen 2.1 generate and edit, and the upscalers. A model family gets a plugin command only once its mflux command has steps.
+The other commands have no steps yet. Among them are the FLUX.1 and FLUX.2 commands, FIBO (`mflux-generate-fibo`),
+Iris, Ming, Qwen 2.1 generate and edit, and the upscalers. A model family gets a plugin command only once its mflux
+command has steps.
 
 This list is a snapshot and goes out of date. To refresh it, run this in an mflux checkout:
 
@@ -244,8 +245,9 @@ The template's tests carry over to your plugin with the rename. They follow thes
 
 Each test file guards one part of the contract: the namespace (`test_namespace.py`), the built wheel
 (`test_wheel.py`), the `mflux-capabilities` record (`test_capabilities.py`), MLX memory limits
-(`test_memory_limits.py`), the command flow and exit codes (`test_run.py`) and the mflux code the plugin uses
-(`test_mflux_drift.py`).
+(`test_memory_limits.py`), the command flow and exit codes (`test_run.py`), the mflux code the plugin uses
+(`test_mflux_drift.py`) and the CHANGELOG (`test_changelog.py`): its newest dated heading must equal the `version`
+in `pyproject.toml`, and with no dated heading yet the version must be `0.0.0`.
 
 ## Compile and memory
 
@@ -318,7 +320,9 @@ only the plugin's command on your path.
 Each plugin is released on its own:
 
 1. In a pull request, bump `version` in the plugin's `pyproject.toml` and move the `CHANGELOG.md` entries under the
-   new version.
+   new version. The heading reads `## [X.Y.Z] - YYYY-MM-DD`. Where the plugin has
+   `tests/test_changelog.py` (the template has it), that test fails on any other form and when the newest release
+   heading's version differs from `version`.
 2. After it merges, push the tag `<name>-v<version>` on the merge commit on `main`. The tag ruleset decides who may
    push it.
 3. `<name>-release.yml` checks that the tag is `<name>-vX.Y.Z`, that its commit is on `main` and that it equals
@@ -377,7 +381,8 @@ A package outside this repository can follow the same contract:
     command's module. Without them it reports every option as honored, including those mflux ignores for that model.
 
 [^drift]: The digests are of the functions' syntax trees, so changes to formatting, comments or docstrings in mflux
-    don't trip them. The test also pins the parser's option names and the signatures of the steps.
+    don't trip them. The pins on `build_parser()` also ignore plain help strings. The test also pins the
+    parser's option names and the signatures of the steps.
 
 [^floor]: The template starts at `mflux>=0.24`. teacache uses the same floor, because 0.24 is the first mflux that
     imports with Pillow 13 ([mflux PR 890](https://github.com/mflux-community/mflux/pull/890)). It also needs Python

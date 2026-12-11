@@ -49,8 +49,9 @@ MAIN_17B47E9 = "mflux main 17b47e9, unreleased, reviewed 2026-11-08"
 # False); generate_image now builds its step as self._predict(self.transformer, compile_predict=not self.ssd_stream),
 # and _predict(transformer, compile_predict=True) returns the eager step when compile_predict is False. Nothing else
 # generate_image records changed, so FakeZImage.generate_image stands; LoopingFakeZImage.denoise passes compile_predict
-# when the installed ZImage._predict takes it. _core.run never calls _predict: it loads through ZImageCommand.load and
-# generates through ZImageCommand.generate, and both, main() and the Z-Image parser's options are unchanged here.
+# when the installed ZImage.generate_image passes it. _core.run never calls _predict: it loads through
+# ZImageCommand.load and generates through ZImageCommand.generate, and both, main() and the Z-Image parser's options
+# are unchanged here.
 # mlx-teacache replaces model._predict, and only its releases from 0.18.1 accept compile_predict. ssd_stream is not
 # reachable from the base Z-Image command: its parser has no --ssd-stream (parsers.py adds the option in a helper this
 # parser does not call), and ZImageCommand.load does not pass ssd_stream, so the model keeps False and generate_image
@@ -58,13 +59,18 @@ MAIN_17B47E9 = "mflux main 17b47e9, unreleased, reviewed 2026-11-08"
 # infinity, which reaches --mlx-cache-limit-gb; add_compute_precision_arguments and add_vae_full_precision_arguments
 # gained an optional help-text parameter; a new --stream-lora helper; the --small-text-encoder help is reworded;
 # parse_args sets steps_is_default when it fills in the default step count; and CommandLineParser.parse_args's
-# --config-from-conf replay restores more fields. None of them moves a pinned part.
+# --config-from-conf replay restores more fields, and now restores a recorded guidance of 0 too (mflux PR 952: it
+# tested the recorded guidance for truth, now for None). On Z-Image that changes no image or warning: an unset
+# guidance already reaches Config as 0.0. None of them moves a pinned part.
 MAIN_E62F996 = "mflux main e62f996, unreleased, reviewed 2026-11-26"
 # The versions each reviewed source reports.
 REPORTED_VERSIONS = {RELEASED_0_24: ("0.24.0",), MAIN_17B47E9: ("0.24.0",), MAIN_E62F996: ("0.24.0",)}
 
-# The build_parser digests are parser_fingerprint values: they read the options and helper calls, not the wording of
-# help, help_text, description or epilog, so a reworded --help line moves no pin. Every other digest is ast_fingerprint.
+# The build_parser digests are parser_fingerprint values: they read the options and helper calls, and blank a help,
+# help_text, description or epilog value only when it is a plain string literal, so rewording such a string moves no
+# pin. The keyword itself still counts, and a value that is not a plain string (an f-string, a name, a + concatenation)
+# still moves a pin when its source changes. The POST_LOAD digests are statements_fingerprint_from values, and every
+# other digest is an ast_fingerprint value.
 BUILD_PARSER_DIGESTS = {
     RELEASED_0_24: "dd5d356295c7d1b3",
     MAIN_17B47E9: "dd5d356295c7d1b3",
@@ -80,8 +86,8 @@ GENERATE_IMAGE_DIGESTS = {
     MAIN_17B47E9: "061ebd266b779369",
     MAIN_E62F996: "0f58ac0d9f35cc5f",
 }
-# ZImage._predict, whose signature LoopingFakeZImage.denoise follows when it builds the step, and which mlx-teacache
-# replaces on the model.
+# ZImage._predict, which LoopingFakeZImage.denoise calls with the keywords ZImage.generate_image passes it (refusing
+# any outside PREDICT_KEYWORDS in tests/_fakes.py), and which mlx-teacache replaces on the model.
 PREDICT_DIGESTS = {
     RELEASED_0_24: "016c64c92ceefbdf",
     MAIN_17B47E9: "016c64c92ceefbdf",
@@ -540,13 +546,14 @@ def test_mflux_generate_image_is_a_reviewed_one() -> None:
 
 
 def test_mflux_predict_is_a_reviewed_one() -> None:
-    """Bug: mflux changes how ZImage._predict builds the step (another parameter, a different default for
-    compile_predict), and LoopingFakeZImage.denoise keeps calling it the old way, so the real-library tests pass
-    against a call mflux's generate_image no longer makes, or mlx-teacache's replacement meets an argument nobody
-    checked."""
+    """Bug: mflux changes how ZImage._predict builds the step (another parameter, a different meaning for
+    compile_predict), and nobody re-checks PREDICT_KEYWORDS and the values LoopingFakeZImage.denoise supplies for
+    them, so the real-library tests build a step mflux's generate_image no longer builds, or mlx-teacache's
+    replacement meets an argument nobody checked."""
     actual = ast_fingerprint(ZImage._predict)
     assert reviewed_sources(PREDICT_DIGESTS, actual), (
-        f"ZImage._predict changed: bring LoopingFakeZImage.denoise in tests/_fakes.py in line with it; "
+        f"ZImage._predict changed: check how ZImage.generate_image calls it and bring PREDICT_KEYWORDS and "
+        f"LoopingFakeZImage.denoise in tests/_fakes.py in line; "
         f"{REVIEW_FIRST} {actual}"
     )
 

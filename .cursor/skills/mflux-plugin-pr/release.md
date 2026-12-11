@@ -14,8 +14,9 @@ plugin's folder, `<version>` the new version.
 3. From the plugin's folder, run `uv lock`, always, then `uv sync --locked`. The lock records the plugin's own
    version, so a bump without `uv lock` leaves it stale and `uv sync --locked` and the `test` job fail
    (`docs/writing-a-plugin.md` "Versions and dependencies"). Commit `<folder>/uv.lock` with the bump.
-4. In `<folder>/CHANGELOG.md`, rename the heading `## [Unreleased]` to `## [<version>]` so its entries sit under the
-   new version. No entries under `## [Unreleased]` means there is nothing to release: ask the developer.
+4. In `<folder>/CHANGELOG.md`, rename the heading `## [Unreleased]` to `## [<version>] - <YYYY-MM-DD>` with today's
+   date, so its entries sit under the new version; `tests/test_changelog.py` checks that heading against `version`. No
+   entries under `## [Unreleased]` means there is nothing to release: ask the developer.
 5. In the root `README.md`, update the plugin's Status cell in the Plugins table to `<version> on PyPI`. The checker
    does not check this cell, so nothing will remind you.
 6. Run the checks, commit, and write the body as for any plugin PR (the skill's steps 3 to 8). `What` names the
