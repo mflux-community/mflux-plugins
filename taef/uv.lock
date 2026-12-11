@@ -1240,7 +1240,7 @@ wheels = [
 
 [[package]]
 name = "mlx-taef"
-version = "0.9.0"
+version = "0.9.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "huggingface-hub" },
@@ -1250,9 +1250,9 @@ dependencies = [
     { name = "numpy", version = "2.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "safetensors" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a4/3b/d90a9d40018363129a7aee67ed64957a93b7b641168f8530975032938074/mlx_taef-0.9.0.tar.gz", hash = "sha256:823a26b5bfcc44e506eafb455bb4b11bb30f505a4e5aa62d1e78432e792d613c", size = 1173219, upload-time = "2026-10-29T20:34:05.16Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/42/0e/5f6520137b4612cbb22c89d0c764ad5c7c0fe05af6a177a6447d468849a0/mlx_taef-0.9.2.tar.gz", hash = "sha256:38b0f19db6cf8058d3ea0bdc2900e60e9e475903a05f710b2c8fe77e1605ca9d", size = 1176916, upload-time = "2026-11-15T18:49:38.994Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cc/14/2678671cf5b532873ac88f89f908e1963012b8347d791855334c65a176c1/mlx_taef-0.9.0-py3-none-any.whl", hash = "sha256:73a716d17cc92bfa4815bd9e15e8ebb2f622fb87256a287c4ca7b40fd65ee2fd", size = 54062, upload-time = "2026-10-29T20:34:03.7Z" },
+    { url = "https://files.pythonhosted.org/packages/f0/c3/18001f6ea688018afc8f16f6fbb6de3e580e71f1273fd5a2b5c7ae326a7f/mlx_taef-0.9.2-py3-none-any.whl", hash = "sha256:4f83faa76586ec9cb681cd5e971d7e304d9b981b8a29e31b042c92f119253f67", size = 55758, upload-time = "2026-11-15T18:49:37.742Z" },
 ]
 
 [package.optional-dependencies]
