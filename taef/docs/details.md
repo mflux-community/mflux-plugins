@@ -67,10 +67,11 @@ These refusals only explain the problem:
 - a `--model` that is not one of mflux's names, not a local path that exists and not a Hugging Face repo id
   (`org/model`). On an mflux whose model-path rules differ from the checked release, the name is left to mflux. A
   missing path restored with `-C` names the file it came from;
-- anything mflux's own option checks refuse before it loads anything, with mflux's own message.
+- anything mflux's argument checks refuse before it loads anything, with mflux's own message.
 
 ### Checks made while the model loads
 
 Checks mflux makes while it loads the model end with mflux's own error, a traceback and exit code 1, as with the plain
-mflux command. On mflux's main branch after 0.24.0 (in no release as of 2026-11-26), the Turbo command has such checks
-for `--ssd-stream`: it stops when the run also has `-q`, `--compute-precision`, or a `--lora` without `--no-bake-lora`.
+mflux command. On mflux's main branch after 0.24.0 (in no release as of 2026-12-12, when 0.24.0 is the newest), the
+Turbo command has such checks for `--ssd-stream`: it stops when the run also has a `-q` bit width (3, 4, 5, 6 or 8;
+`-q 16`, `bf16`, `none`, `off` and `0` pass), `--compute-precision`, or a LoRA without `--no-bake-lora`.
