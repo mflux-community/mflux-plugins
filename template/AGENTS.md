@@ -121,17 +121,22 @@ that copies more adds its file there.
 
 `tests/test_mflux_drift.py` pins mflux's Z-Image `build_parser()`, `main()`, `ZImageCommand.load`,
 `ZImage.generate_image`, `ZImage._predict` and `AppleSiliconUtil.is_m1_or_m2` by AST digest. The digests ignore
-formatting, comments and docstrings, and the `build_parser()` pin also ignores plain help strings, so rewording a
-plain help string does not fail the test; a help text built with an f-string still does. It also pins the parser's
-option strings and dests, the part of `main()` after `load()` and the step signatures, and it checks that the copied
-block still matches `main()`. It pins mflux's path-resolution rules (`PATH_RESOLUTION_RULES`) too. Two functions are
-copied from mflux, not imported: `_is_hf_format` (from `PathResolution`) and `_option_was_provided` (from
-`CommandLineParser`). Both are listed in `NOTICE`, and drift tests check that each copy still equals mflux's.
-Shipped code uses no private mflux name. Each pinned value is recorded under a label that names the mflux release it
-was reviewed against. Each label also lists the versions that release reports (`REPORTED_VERSIONS`). A value no
-label holds fails. So does a mix of values from different labels, and so does an installed mflux whose version the
-matched label does not list. The version check is strict: it reads only recorded values, so a label that lacks an
-entry for a part fails the test.
+formatting, comments and docstrings, and the `build_parser()` pin also ignores plain help strings (the text of `help`,
+`help_text`, `description` and `epilog`), so rewording a plain help string does not fail the test; a help text built
+with an f-string still does. It also pins the parser's option strings and dests, the part of `main()` after `load()`
+and the step signatures, and it checks that the copied block still matches `main()`. It pins mflux's path-resolution
+rules (`PATH_RESOLUTION_RULES`) too. Two functions are copied from mflux, not imported: `_is_hf_format` (from
+`PathResolution`) and `_option_was_provided` (from `CommandLineParser`). Both are listed in `NOTICE`, and drift tests
+check that each copy still equals mflux's. Shipped code uses no private mflux name. Each pinned value is recorded
+under a label that names the mflux source it was reviewed against (a release or a `main` commit). Each label also
+lists the versions that source reports (`REPORTED_VERSIONS`). A value no label holds fails. So does a mix of values
+from different labels, and so does an installed mflux whose version the matched label does not list.
+
+The version check passes when at least one label holds the installed mflux's value for every part and lists its
+version. A second check looks at the newest label, the last entry of `REPORTED_VERSIONS`, whatever mflux is installed:
+it must have a value for every part. The same check fails when a pin table uses a label that `REPORTED_VERSIONS`
+does not list. An older label may lack a part that was added after it.
+
 When an mflux update turns it red:
 
 1. Read mflux's diff of `src/mflux/models/z_image/cli/z_image_generate.py`.
@@ -139,9 +144,11 @@ When an mflux update turns it red:
    that changes what the plugin must refuse needs a refusal and an entry in the refusal tests. Code that uses
    something only the newer mflux has must still import and run on the oldest supported release.
 3. If `ZImage.generate_image` changed, bring `FakeZImage.generate_image` in `tests/_fakes.py` in line with it.
-4. Record the values the failure messages print under a label naming the mflux release you reviewed
-   (`mflux v.0.24.0 released`), with the versions that release reports. A release keeps its label while the package
-   supports it. Never record a value without step 1.
+4. Record the values the failure messages print under a label naming the mflux source you reviewed: the release
+   (`mflux v.0.24.0 released`), or the `main` commit and the review date
+   (`mflux main <commit>, unreleased, reviewed <date>`), with the versions that source reports. Make the new label
+   the last entry of `REPORTED_VERSIONS`. A release keeps its label while the package supports it. Never record a
+   value without step 1.
 
 ## Tests
 

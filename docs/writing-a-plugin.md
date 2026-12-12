@@ -246,8 +246,8 @@ The template's tests carry over to your plugin with the rename. They follow thes
 Each test file guards one part of the contract: the namespace (`test_namespace.py`), the built wheel
 (`test_wheel.py`), the `mflux-capabilities` record (`test_capabilities.py`), MLX memory limits
 (`test_memory_limits.py`), the command flow and exit codes (`test_run.py`), the mflux code the plugin uses
-(`test_mflux_drift.py`) and the CHANGELOG (`test_changelog.py`): its newest dated heading must equal the `version`
-in `pyproject.toml`, and with no dated heading yet the version must be `0.0.0`.
+(`test_mflux_drift.py`) and the CHANGELOG (`test_changelog.py`): its newest dated heading (`## [X.Y.Z] - YYYY-MM-DD`)
+must equal the `version` in `pyproject.toml`, and with no dated heading yet the version must be `0.0.0`.
 
 ## Compile and memory
 
