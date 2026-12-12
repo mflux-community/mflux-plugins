@@ -110,7 +110,7 @@ message that says why. It refuses:
   check the last preview would take the name, and mflux would save the final image under another one;
 - a `--model` that is not one of mflux's names, not a local path that exists and not a Hugging Face repo id
   (`org/model`). On an mflux whose model-path rules differ from the checked release, the name is left to mflux;
-- anything mflux's own option checks refuse before it loads anything, with mflux's own message.
+- anything mflux's argument checks refuse before it loads anything, with mflux's own message.
 
 The first three (the `--taef-every` value, the file ending and the `{...}` fields) also tell you to run the plain mflux
 command to generate without previews; the others only explain the problem. The

@@ -57,7 +57,8 @@ jobs:
       - name: Versions under test
         run: >-
           uv run --locked python -c "import importlib.metadata as m;
-          print('mflux', m.version('mflux'), 'mlx-taef', m.version('mlx-taef'), 'pillow', m.version('pillow'))"
+          print('mflux', m.version('mflux'), 'mlx', m.version('mlx'),
+          'mlx-taef', m.version('mlx-taef'), 'pillow', m.version('pillow'))"
       - run: uv run --locked pytest  # the wheel test calls `uv build`; setup-uv puts uv on PATH
 
   mflux-main:
@@ -88,7 +89,7 @@ jobs:
         run: |
           uv sync --locked
           uv pip install --upgrade "mflux @ git+https://github.com/mflux-community/mflux@main"
-          uv pip show mflux
+          uv pip show mflux mlx
       - name: Drift test (copied mflux code)
         id: drift
         run: uv run --no-sync pytest tests/test_mflux_drift.py
@@ -124,7 +125,7 @@ jobs:
         run: |
           uv sync --locked
           uv pip install --upgrade-package mlx-taef "mlx-taef[mflux] @ git+https://github.com/IonDen/mlx-taef@main"
-          uv pip show mlx-taef mflux
+          uv pip show mlx-taef mflux mlx
       - name: Drift test (copied mflux code)
         id: drift
         run: uv run --no-sync pytest tests/test_mflux_drift.py
