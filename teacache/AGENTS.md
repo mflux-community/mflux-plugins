@@ -106,18 +106,22 @@ card declares `Qwen/Qwen-Image-2512` as `base_model`, and put copies of the orig
 `tests/test_mflux_drift.py` pins mflux's Z-Image `build_parser()`, `main()`, `ZImageCommand.load`,
 `ZImage.generate_image` and `ZImage._predict` by AST digest, and the parts of mflux's Qwen-Image command the plugin
 calls or wraps (`qwen_image_generate.py` and `QwenImage.generate_image`). The digests ignore formatting, comments and
-docstrings, and the `build_parser()` pins also ignore plain help strings, so rewording a plain help string does not
-fail the test; a help text built with an f-string still does. It also pins the parser's option strings and dests, the
-part of `main()` after `load()` (one row per adapter) and the step signatures, and it checks that the copied block
-still matches `main()`. It also pins mflux's path-resolution rules (`PATH_RESOLUTION_RULES`). Two functions are
-copied from mflux, not imported: `_is_hf_format` (from `PathResolution`) and `_option_was_provided` (from
-`CommandLineParser`). Both are listed in `NOTICE`, and drift tests check that each copy still equals mflux's.
-Each pinned value is recorded under a label that names the mflux release it was reviewed against. Each label also
-lists the versions that release reports (`REPORTED_VERSIONS`). A value no label holds fails. So does a mix of values
-from different labels, and so does an installed mflux whose version the matched label does not list.
+docstrings, and the `build_parser()` pins also ignore plain help strings (the text of `help`, `help_text`,
+`description` and `epilog`), so rewording a plain help string does not fail the test; a help text built with an
+f-string still does. It also pins the parser's option strings and dests, the part of `main()` after `load()` (one row
+per adapter) and the step signatures, and it checks that the copied block still matches `main()`. It also pins mflux's
+path-resolution rules (`PATH_RESOLUTION_RULES`). Two functions are copied from mflux, not imported: `_is_hf_format`
+(from `PathResolution`) and `_option_was_provided` (from `CommandLineParser`). Both are listed in `NOTICE`, and drift
+tests check that each copy still equals mflux's.
+Each pinned value is recorded under a label that names the mflux source it was reviewed against (a release or a `main`
+commit). Each label also lists the versions that source reports (`REPORTED_VERSIONS`). A value no label holds fails.
+So does a mix of values from different labels, and so does an installed mflux whose version the matched label does not
+list.
 
-The version check is strict: it reads only the values that are recorded, so every part needs a value under a
-release's label. A label that lacks one entry (a Qwen-Image part left out of the 0.24.0 review, say) fails the test.
+The version check passes when at least one label holds the installed mflux's value for every part and lists its
+version. A second check looks at the newest label, the last entry of `REPORTED_VERSIONS`, whatever mflux is installed:
+it must have a value for every part. The same check fails when a pin table uses a label that `REPORTED_VERSIONS`
+does not list. An older label may lack a part that was added after it.
 
 When an mflux update turns it red:
 
@@ -133,9 +137,11 @@ When an mflux update turns it red:
    (`compile_predict = not self.ssd_stream`). A new keyword goes into `PREDICT_KEYWORDS` and into `denoise` with the
    value mflux gives it; when mflux changes a value it passes, change it in `denoise` too. If `QwenImage.generate_image`
    changed, bring `FakeQwenImage` in `tests/_fakes.py` in line with it.
-4. Record the values the failure messages print under a label naming the mflux release you reviewed
-   (`mflux v.0.24.0 released`), with the versions that release reports. A release keeps its label while the package
-   supports it. Never record a value without step 1.
+4. Record the values the failure messages print under a label naming the mflux source you reviewed: the release
+   (`mflux v.0.24.0 released`), or the `main` commit and the review date
+   (`mflux main <commit>, unreleased, reviewed <date>`), with the versions that source reports. Make the new label
+   the last entry of `REPORTED_VERSIONS`. A release keeps its label while the package supports it. Never record a
+   value without step 1.
 
 ## Tests
 

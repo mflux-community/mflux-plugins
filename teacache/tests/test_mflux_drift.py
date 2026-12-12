@@ -63,8 +63,23 @@ MAIN_17B47E9 = "mflux main 17b47e9, unreleased, reviewed 2026-11-08"
 # tested the recorded guidance for truth, now for None). On Z-Image that changes no image or warning: an unset
 # guidance already reaches Config as 0.0. None of them moves a pinned part.
 MAIN_E62F996 = "mflux main e62f996, unreleased, reviewed 2026-11-26"
-# The versions each reviewed source reports.
-REPORTED_VERSIONS = {RELEASED_0_24: ("0.24.0",), MAIN_17B47E9: ("0.24.0",), MAIN_E62F996: ("0.24.0",)}
+# Reviewed: 6fd387f (2026-12-12). Every pinned part here has its e62f996 value. mflux PR 1029 put the
+# GracefulShutdown.cli_entrypoint decorator on main() of both commands: once their model is loaded, SIGTERM stops a run
+# at the next step boundary. The main() digests read a function's arguments and body, not its decorators, so they did
+# not move. This package's commands do not carry the decorator, so SIGTERM ends them at once, as on 0.24.0. With mflux
+# PR 1039, -q also takes 16, bf16, none, off and 0, and a run without -q may load a pre-quantized copy chosen by the
+# Mac's memory. Both reach this package's commands, through mflux's parser and load(). No pin reads them: OPTIONS and
+# QWEN_OPTIONS hold option names, not the values an option takes, and the model class load() builds picks the weights.
+# mflux PR 1001 dropped the all-True attention masks from the Z-Image transformer's forward, which no pin reads;
+# mlx-teacache 0.18.1 still builds them in its copy of that forward, and an all-True mask hides nothing.
+MAIN_6FD387F = "mflux main 6fd387f, unreleased, reviewed 2026-12-12"
+# The versions each reviewed source reports, in review order: the newest label is the last entry.
+REPORTED_VERSIONS = {
+    RELEASED_0_24: ("0.24.0",),
+    MAIN_17B47E9: ("0.24.0",),
+    MAIN_E62F996: ("0.24.0",),
+    MAIN_6FD387F: ("0.24.0",),
+}
 
 # The build_parser digests are parser_fingerprint values: they read the options and helper calls, and blank a help,
 # help_text, description or epilog value only when it is a plain string literal, so rewording such a string moves no
@@ -75,16 +90,28 @@ BUILD_PARSER_DIGESTS = {
     RELEASED_0_24: "dd5d356295c7d1b3",
     MAIN_17B47E9: "dd5d356295c7d1b3",
     MAIN_E62F996: "dd5d356295c7d1b3",
+    MAIN_6FD387F: "dd5d356295c7d1b3",
 }
-MAIN_DIGESTS = {RELEASED_0_24: "1f3058eda927d0fe", MAIN_17B47E9: "1f3058eda927d0fe", MAIN_E62F996: "1f3058eda927d0fe"}
+MAIN_DIGESTS = {
+    RELEASED_0_24: "1f3058eda927d0fe",
+    MAIN_17B47E9: "1f3058eda927d0fe",
+    MAIN_E62F996: "1f3058eda927d0fe",
+    MAIN_6FD387F: "1f3058eda927d0fe",
+}
 # ZImageCommand.load, which _core.run calls for the model: it builds the ZImage, calls VAEDecodeOptions.apply(args,
 # model) and returns the model.
-LOAD_DIGESTS = {RELEASED_0_24: "d91dfaa735845a7b", MAIN_17B47E9: "d91dfaa735845a7b", MAIN_E62F996: "d91dfaa735845a7b"}
+LOAD_DIGESTS = {
+    RELEASED_0_24: "d91dfaa735845a7b",
+    MAIN_17B47E9: "d91dfaa735845a7b",
+    MAIN_E62F996: "d91dfaa735845a7b",
+    MAIN_6FD387F: "d91dfaa735845a7b",
+}
 # ZImage.generate_image, the method tests/_fakes.py's FakeZImage.generate_image reproduces up to the image record.
 GENERATE_IMAGE_DIGESTS = {
     RELEASED_0_24: "88204535dc85b78e",
     MAIN_17B47E9: "061ebd266b779369",
     MAIN_E62F996: "0f58ac0d9f35cc5f",
+    MAIN_6FD387F: "0f58ac0d9f35cc5f",
 }
 # ZImage._predict, which LoopingFakeZImage.denoise calls with the keywords ZImage.generate_image passes it (refusing
 # any outside PREDICT_KEYWORDS in tests/_fakes.py), and which mlx-teacache replaces on the model.
@@ -92,6 +119,7 @@ PREDICT_DIGESTS = {
     RELEASED_0_24: "016c64c92ceefbdf",
     MAIN_17B47E9: "016c64c92ceefbdf",
     MAIN_E62F996: "09a1c99925ad1929",
+    MAIN_6FD387F: "09a1c99925ad1929",
 }
 
 # Every option string and dest of the Z-Image parser, sorted. build_parser's digest sees only the helper calls it
@@ -118,6 +146,7 @@ OPTIONS = {
     RELEASED_0_24: (OPTION_STRINGS, DESTS),
     MAIN_17B47E9: (OPTION_STRINGS, DESTS),
     MAIN_E62F996: (OPTION_STRINGS, DESTS),
+    MAIN_6FD387F: (OPTION_STRINGS, DESTS),
 }
 
 # The Qwen-Image command's parts, reviewed on PyPI 0.24.0 (qwen_image_generate.py, variants/txt2img/qwen_image.py and
@@ -127,31 +156,37 @@ QWEN_BUILD_PARSER_DIGESTS = {
     RELEASED_0_24: "8c29b8e9b296d0ab",
     MAIN_17B47E9: "8c29b8e9b296d0ab",
     MAIN_E62F996: "8c29b8e9b296d0ab",
+    MAIN_6FD387F: "8c29b8e9b296d0ab",
 }
 QWEN_MAIN_DIGESTS = {
     RELEASED_0_24: "74c1b41aa77a0ef0",
     MAIN_17B47E9: "74c1b41aa77a0ef0",
     MAIN_E62F996: "74c1b41aa77a0ef0",
+    MAIN_6FD387F: "74c1b41aa77a0ef0",
 }
 QWEN_VALIDATE_DIGESTS = {
     RELEASED_0_24: "7e09191dff32f856",
     MAIN_17B47E9: "7e09191dff32f856",
     MAIN_E62F996: "7e09191dff32f856",
+    MAIN_6FD387F: "7e09191dff32f856",
 }
 QWEN_LOAD_DIGESTS = {
     RELEASED_0_24: "b18636d16409e098",
     MAIN_17B47E9: "b18636d16409e098",
     MAIN_E62F996: "b18636d16409e098",
+    MAIN_6FD387F: "b18636d16409e098",
 }
 QWEN_GENERATE_DIGESTS = {
     RELEASED_0_24: "ee92a1a33b87793d",
     MAIN_17B47E9: "ee92a1a33b87793d",
     MAIN_E62F996: "ee92a1a33b87793d",
+    MAIN_6FD387F: "ee92a1a33b87793d",
 }
 QWEN_GENERATE_IMAGE_DIGESTS = {
     RELEASED_0_24: "9e6846e3f5ed09bb",
     MAIN_17B47E9: "9e6846e3f5ed09bb",
     MAIN_E62F996: "9e6846e3f5ed09bb",
+    MAIN_6FD387F: "9e6846e3f5ed09bb",
 }
 # Per pinned Qwen part: the function, the fingerprint its values are, its recorded values, and what to bring in line
 # when it moves.
@@ -215,6 +250,7 @@ QWEN_OPTIONS = {
     RELEASED_0_24: (QWEN_OPTION_STRINGS, QWEN_DESTS),
     MAIN_17B47E9: (QWEN_OPTION_STRINGS, QWEN_DESTS),
     MAIN_E62F996: (QWEN_OPTION_STRINGS, QWEN_DESTS),
+    MAIN_6FD387F: (QWEN_OPTION_STRINGS, QWEN_DESTS),
 }
 
 # Per adapter: the mirrored mflux main(), its first statement after the pre-load block, and the digest of everything
@@ -224,14 +260,24 @@ POST_LOAD = {
     "mflux-generate-z-image-teacache": (
         z_image_generate.main,
         "model = ZImageCommand.load(args)",
-        {RELEASED_0_24: "812cb2e320c4eaee", MAIN_17B47E9: "812cb2e320c4eaee", MAIN_E62F996: "812cb2e320c4eaee"},
+        {
+            RELEASED_0_24: "812cb2e320c4eaee",
+            MAIN_17B47E9: "812cb2e320c4eaee",
+            MAIN_E62F996: "812cb2e320c4eaee",
+            MAIN_6FD387F: "812cb2e320c4eaee",
+        },
     ),
     # mflux's Qwen main() resolves the sizes into a copy of args before its seed loop; _core.run passes the parsed
     # args, which changes no output because QwenImageCommand.generate resolves them again.
     "mflux-generate-qwen-teacache": (
         qwen_image_generate.main,
         "model = QwenImageCommand.load(args)",
-        {RELEASED_0_24: "ff216a1e1a70ec70", MAIN_17B47E9: "ff216a1e1a70ec70", MAIN_E62F996: "ff216a1e1a70ec70"},
+        {
+            RELEASED_0_24: "ff216a1e1a70ec70",
+            MAIN_17B47E9: "ff216a1e1a70ec70",
+            MAIN_E62F996: "ff216a1e1a70ec70",
+            MAIN_6FD387F: "ff216a1e1a70ec70",
+        },
     ),
 }
 
@@ -260,6 +306,13 @@ PATH_RESOLUTION_RULES = {
         (3, "hf_download", "is_hf_format", "Download from HuggingFace"),
         (4, "error", "always", "Path not found"),
     ],
+    MAIN_6FD387F: [
+        (0, "none", "is_none", "Use local filesystem path"),
+        (1, "local", "exists_locally", "Use local filesystem path"),
+        (2, "hf_cached", "is_hf_cached", "Use cached HuggingFace files (no network)"),
+        (3, "hf_download", "is_hf_format", "Download from HuggingFace"),
+        (4, "error", "always", "Path not found"),
+    ],
 }
 # PathResolution._check and _execute, which decide what each rule above tests and does. _core.REVIEWED_PATH_RULES
 # names the rules, not what they do; these two pin that.
@@ -267,11 +320,13 @@ PATH_RESOLUTION_CHECK_DIGESTS = {
     RELEASED_0_24: "b0f9ed4e22018374",
     MAIN_17B47E9: "b0f9ed4e22018374",
     MAIN_E62F996: "b0f9ed4e22018374",
+    MAIN_6FD387F: "b0f9ed4e22018374",
 }
 PATH_RESOLUTION_EXECUTE_DIGESTS = {
     RELEASED_0_24: "c7fd6091bc7ea323",
     MAIN_17B47E9: "c7fd6091bc7ea323",
     MAIN_E62F996: "c7fd6091bc7ea323",
+    MAIN_6FD387F: "c7fd6091bc7ea323",
 }
 
 REVIEW_FIRST = (
@@ -540,7 +595,8 @@ def test_mflux_generate_image_is_a_reviewed_one() -> None:
     pass against a record the real command no longer writes."""
     actual = ast_fingerprint(ZImage.generate_image)
     assert reviewed_sources(GENERATE_IMAGE_DIGESTS, actual), (
-        f"ZImage.generate_image changed: re-review FakeZImage.generate_image in tests/_fakes.py against it; "
+        f"ZImage.generate_image changed: re-review FakeZImage.generate_image and LoopingFakeZImage.denoise (which "
+        f"reads the keywords this method passes to _predict) in tests/_fakes.py against it; "
         f"{REVIEW_FIRST} {actual}"
     )
 
@@ -610,6 +666,28 @@ def test_a_part_with_no_value_under_a_label_leaves_that_label_open() -> None:
     assert sources_not_ruled_out({"release": "a", "main": "b"}, "c", labels) == set()
 
 
+def pinned_parts() -> dict[str, tuple[Mapping[str, object], object]]:
+    """Per pinned part, its recorded values by label and the value the imported mflux has. A new pin adds its row here:
+    the whole-set checks below read the parts from this one place."""
+    return {
+        "build_parser": (BUILD_PARSER_DIGESTS, parser_fingerprint(z_image_generate.build_parser)),
+        "options": (OPTIONS, parser_options()),
+        "main": (MAIN_DIGESTS, ast_fingerprint(z_image_generate.main)),
+        "load": (LOAD_DIGESTS, ast_fingerprint(ZImageCommand.load)),
+        "generate_image": (GENERATE_IMAGE_DIGESTS, ast_fingerprint(ZImage.generate_image)),
+        "_predict": (PREDICT_DIGESTS, ast_fingerprint(ZImage._predict)),
+        "qwen options": (QWEN_OPTIONS, parser_options(qwen_image_generate)),
+        **{part: (digests, fingerprint(function)) for part, (function, fingerprint, digests, _) in QWEN_PINS.items()},
+        "path resolution rules": (PATH_RESOLUTION_RULES, path_resolution_rules()),
+        "PathResolution._check": (PATH_RESOLUTION_CHECK_DIGESTS, ast_fingerprint(PathResolution._check)),
+        "PathResolution._execute": (PATH_RESOLUTION_EXECUTE_DIGESTS, ast_fingerprint(PathResolution._execute)),
+        **{
+            f"post-load {command}": (digests, statements_fingerprint_from(main, first_statement))
+            for command, (main, first_statement, digests) in POST_LOAD.items()
+        },
+    }
+
+
 def pinned_sources(*, recorded_only: bool = False) -> dict[str, set[str]]:
     """Per pinned part, the labels of the reviewed mflux sources it leaves possible (sources_not_ruled_out), or with
     recorded_only those under which its value is recorded (reviewed_sources)."""
@@ -620,26 +698,19 @@ def pinned_sources(*, recorded_only: bool = False) -> dict[str, set[str]]:
             return reviewed_sources(accepted, actual)
         return sources_not_ruled_out(accepted, actual, labels)
 
-    return {
-        "build_parser": possible(BUILD_PARSER_DIGESTS, parser_fingerprint(z_image_generate.build_parser)),
-        "options": possible(OPTIONS, parser_options()),
-        "main": possible(MAIN_DIGESTS, ast_fingerprint(z_image_generate.main)),
-        "load": possible(LOAD_DIGESTS, ast_fingerprint(ZImageCommand.load)),
-        "generate_image": possible(GENERATE_IMAGE_DIGESTS, ast_fingerprint(ZImage.generate_image)),
-        "_predict": possible(PREDICT_DIGESTS, ast_fingerprint(ZImage._predict)),
-        "qwen options": possible(QWEN_OPTIONS, parser_options(qwen_image_generate)),
-        **{
-            part: possible(digests, fingerprint(function))
-            for part, (function, fingerprint, digests, _) in QWEN_PINS.items()
-        },
-        "path resolution rules": possible(PATH_RESOLUTION_RULES, path_resolution_rules()),
-        "PathResolution._check": possible(PATH_RESOLUTION_CHECK_DIGESTS, ast_fingerprint(PathResolution._check)),
-        "PathResolution._execute": possible(PATH_RESOLUTION_EXECUTE_DIGESTS, ast_fingerprint(PathResolution._execute)),
-        **{
-            f"post-load {command}": possible(digests, statements_fingerprint_from(main, first_statement))
-            for command, (main, first_statement, digests) in POST_LOAD.items()
-        },
-    }
+    return {part: possible(accepted, actual) for part, (accepted, actual) in pinned_parts().items()}
+
+
+def test_every_pinned_part_has_a_value_under_the_newest_label() -> None:
+    """Bug: a new label is added and one pin dict, or REPORTED_VERSIONS, is left without a row for it. The whole-set
+    check reads that part as open under the label (sources_not_ruled_out), so on that mflux source it stays green with
+    a part nobody recorded. Older labels are not checked: a part added later may have no value under them."""
+    used = {label for accepted, _ in pinned_parts().values() for label in accepted}
+    unlisted = sorted(used - set(REPORTED_VERSIONS))
+    assert not unlisted, f"labels used in the pin dicts but missing from REPORTED_VERSIONS: {unlisted}"
+    newest = list(REPORTED_VERSIONS)[-1]
+    missing = [part for part, (accepted, _) in pinned_parts().items() if newest not in accepted]
+    assert not missing, f"no value under {newest!r} for: {', '.join(missing)}; record each part's value in that source"
 
 
 def test_every_pinned_part_comes_from_one_reviewed_source() -> None:

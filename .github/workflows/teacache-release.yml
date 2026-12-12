@@ -96,7 +96,7 @@ jobs:
     # Installs the built wheel the way `pip install mflux-teacache` does: no lock, so the newest mflux and mlx-teacache
     # the requirements allow. Then runs the offline test suite against that installed package, not against src/.
     needs: [verify, build]
-    runs-on: macos-15  # the test job's runner image; MLX has no Linux wheel
+    runs-on: macos-15  # the test job's runner image; the tests run MLX on Apple Silicon
     defaults:
       run:
         working-directory: teacache
@@ -121,7 +121,7 @@ jobs:
           # pytest as in the dev group of pyproject.toml; packaging is imported by tests/test_wheel.py.
           uv pip install --python "$RUNNER_TEMP/wheel-env/bin/python" \
             dist/mflux_teacache-"$VERSION"-*.whl "pytest>=9.1,<10.0" packaging
-          uv pip show --python "$RUNNER_TEMP/wheel-env/bin/python" mflux-teacache mflux mlx-teacache
+          uv pip show --python "$RUNNER_TEMP/wheel-env/bin/python" mflux-teacache mflux mlx mlx-teacache
       - name: The tests will import the installed package
         run: |
           "$RUNNER_TEMP/wheel-env/bin/python" -c '

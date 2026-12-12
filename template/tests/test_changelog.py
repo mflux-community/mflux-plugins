@@ -40,11 +40,18 @@ def test_no_release_heading_means_no_release() -> None:
 
 
 @pytest.mark.parametrize(
-    "heading", ["## [1.5.0]", "## [1.5.0] 2026-12-04", "## [1.5] - 2026-12-04", "## 1.5.0 - 2026-12-04"]
+    "heading",
+    [
+        "## [1.5.0]",
+        "## [1.5.0] 2026-12-04",
+        "## [1.5] - 2026-12-04",
+        "## 1.5.0 - 2026-12-04",
+        "## [1.5.0] - 2026-12-04 draft",
+    ],
 )
 def test_a_release_heading_without_the_dated_form_is_refused(heading: str) -> None:
     """Bug: a top release heading that is not `## [X.Y.Z] - YYYY-MM-DD` is skipped, so the next, older release is
-    compared with the version and the new release goes out with no dated entry."""
+    compared with the version and the new release goes out with no dated entry; or text after the date is accepted."""
     text = f"# Changelog\n\n## [Unreleased]\n\n{heading}\n\n## [1.4.0] - 2026-12-01\n"
     with pytest.raises(ValueError, match="X.Y.Z"):
         top_release(text)
