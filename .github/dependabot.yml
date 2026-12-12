@@ -1,0 +1,93 @@
+# Weekly version updates. Each plugin folder has its own lock, so each one needs its own block here.
+#
+# Each group gets one pull request. In a plugin folder:
+# - mflux: a new mflux fails the folder's own `test` job (tests/test_mflux_drift.py) until someone has reviewed it.
+#   GitHub requires only the `repo` check, so it still allows the merge: don't merge it red.
+# - tools: everything else. "*" goes last because it matches every name.
+#
+# The `ignore` entries stop version updates of these, so update them by hand:
+# - ruff: lint.yml and every folder must have the same version, and a pull request for one folder can't do that.
+# - uv_build: it follows the uv version the workflows pin. This entry stays.
+# - mlx-teacache and mlx-taef: only until https://github.com/dependabot/dependabot-core/issues/16431 is fixed. Today
+#   Dependabot can't match a name with extras, such as mlx-teacache[mflux], to uv.lock, and it may drop the whole group
+#   without an error. After the fix, remove these two entries and add each library to its folder's mflux group, because
+#   the two are reviewed together.
+# Keep the update types in every entry: without them it would cover security updates as well.
+#
+# For uv_build and the two libraries, Dependabot takes the current version from pyproject.toml: the first X.Y.Z it
+# finds, upper bound first. Write the lower bound as X.Y.Z and an upper bound with two numbers (>=0.11.2,<0.12), or the
+# entry stops working.
+#
+# Not covered, so update by hand: the uv version in the workflows, and ruff, actionlint and pytest in lint.yml.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/teacache"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 2
+    # Keeps a floor such as mflux>=0.24 and moves an exact pin such as ty==0.0.72.
+    versioning-strategy: "increase-if-necessary"
+    groups:
+      mflux:
+        patterns: ["mflux"]
+      tools:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "ruff"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "uv_build"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "mlx-teacache"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+
+  - package-ecosystem: "uv"
+    directory: "/taef"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 2
+    versioning-strategy: "increase-if-necessary"
+    groups:
+      mflux:
+        patterns: ["mflux"]
+      tools:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "ruff"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "uv_build"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "mlx-taef"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+
+  - package-ecosystem: "uv"
+    directory: "/template"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 2
+    versioning-strategy: "increase-if-necessary"
+    groups:
+      mflux:
+        patterns: ["mflux"]
+      tools:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "ruff"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "uv_build"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+
+  # Only a release run uses the publishing actions, so no pull request check runs them. Read their changes before
+  # merging.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
+    groups:
+      publishing:
+        patterns: ["pypa/gh-action-pypi-publish", "actions/upload-artifact", "actions/download-artifact"]
+      actions:
+        patterns: ["*"]

@@ -49,7 +49,8 @@ If you add a plugin, add a line for its folder to `.github/CODEOWNERS` and a row
 the `*` line, which are the repository maintainers. GitHub uses only the last line that matches a file. Without those
 handles you would be the folder's only code owner, and nobody else could approve your pull requests. A second
 maintainer's handle goes after yours. GitHub ignores a handle that has no write access to this repository, so ask an
-admin to give it.
+admin to give it. The folder also needs its own block in `.github/dependabot.yml`, which the checker does not look for;
+without one, its dependencies get no scheduled version updates.
 
 `scripts/check_plugins.py` checks each plugin folder's layout, names, license, mflux range and workflows. Run it from
 the repository root:
