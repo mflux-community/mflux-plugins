@@ -78,8 +78,8 @@ def real_preview(run_command, random_decoder: Path, monkeypatch: pytest.MonkeyPa
 
 
 # --ssd-stream is an option of mflux's own Z-Image Turbo parser on mflux main at e62f996 (it came with mflux PR 1021);
-# the Turbo command reaches it through z_image_turbo_generate.build_parser()
-# and ZImageTurboCommand.load with no plugin code.
+# the Turbo command reaches it through z_image_turbo_generate.build_parser() and ZImageTurboCommand.load with no plugin
+# code.
 TURBO_HAS_SSD_STREAM = any(
     "--ssd-stream" in action.option_strings for action in z_image_turbo_generate.build_parser()._actions
 )

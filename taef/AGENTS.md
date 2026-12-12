@@ -148,11 +148,17 @@ the adapter copies from `main()`. Once for both commands it pins `ZImage.generat
 `GenerationContext.in_loop`, `CallbackRegistry.register` and `CallbackManager.register_callbacks`. It also pins
 mflux's path-resolution rules (`PathResolution.RULES`) and the two functions that act on them (`PathResolution._check`
 and `_execute`), and an offline test checks that the unknown-model refusal and mflux's path resolution agree on which
-names are unresolvable. Each pinned value is recorded under a label that names the mflux source it was reviewed
-against, with the versions that source reports (`REPORTED_VERSIONS`). The test keeps one label per reviewed mflux
-source. A value no label holds fails. So does a mix of values from different labels, and so does an installed mflux
-whose version the matched label does not list. A new mflux option that starts with `--taef-` would collide at
-`build_parser()`; the option-string pin catches it on mflux `main`.
+names are unresolvable. The digests ignore formatting, comments and docstrings, and the `build_parser()` pins also
+ignore plain help strings (the text of `help`, `help_text`, `description` and `epilog`), so rewording a plain help
+string does not fail the test; a help text built with an f-string still does. Each pinned value is recorded under a
+label that names the mflux source it was reviewed against, with the versions that source reports
+(`REPORTED_VERSIONS`). The test keeps one label per reviewed mflux source. A value no label holds fails. So does a
+mix of values from different labels, and so does an installed mflux whose version the matched label does not list.
+The version check passes when at least one label holds the installed mflux's value for every part and lists its
+version. A second check looks at the newest label, the last entry of `REPORTED_VERSIONS`, whatever mflux is installed:
+it must have a value for every part. The same check fails when a pin table uses a label that `REPORTED_VERSIONS`
+does not list. An older label may lack a part that was added after it. A new mflux option that starts with `--taef-`
+would collide at `build_parser()`; the option-string pin catches it on mflux `main`.
 
 When an mflux update turns it red:
 
@@ -163,9 +169,10 @@ When an mflux update turns it red:
    that uses something only the newer mflux has must still import and run on the oldest supported release.
 3. If `ZImage.generate_image` changed, bring `FakeZImage.generate_image` in `tests/_fakes.py` in line with it.
 4. Record the values the failure messages print under a label naming the mflux source you reviewed: the release
-   (`mflux v.0.24.0 released`), or the `main` commit and the review date (`mflux main <commit>, reviewed <date>`), with
-   the versions that source reports. A release keeps its label while the package supports it. Never record a value
-   without step 1.
+   (`mflux v.0.24.0 released`), or the `main` commit and the review date
+   (`mflux main <commit>, unreleased, reviewed <date>`), with the versions that source reports. Make the new label
+   the last entry of `REPORTED_VERSIONS`. A release keeps its label while the package supports it. Never record a
+   value without step 1.
 
 ## Tests
 
@@ -221,7 +228,10 @@ the workflow itself. It also runs all its jobs once a day. The root `lint.yml` r
 
 ## Releases
 
-- The version lives in `pyproject.toml` (`version`); it is not derived from git. A release bumps it in a pull request.
+- The version lives in `pyproject.toml` (`version`); it is not derived from git. A release bumps it in a pull
+  request, together with the dated `CHANGELOG.md` heading, which has the form `## [X.Y.Z] - YYYY-MM-DD` (see the
+  newest one in `CHANGELOG.md`). `tests/test_changelog.py` fails when the newest release heading differs from
+  `version` or is in another form.
 - After that pull request merges, the maintainer pushes the tag `taef-v<version>` on the merge commit.
 - `.github/workflows/taef-release.yml` refuses a tag that differs from `project.version` in `taef/pyproject.toml` or
   isn't on `main`. Otherwise it runs the test job, builds the wheel and sdist from `taef/`, installs the wheel into a

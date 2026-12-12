@@ -67,7 +67,8 @@ MAIN_E62F996 = "mflux main e62f996, unreleased, reviewed 2026-11-26"
 # ends them at once, as on 0.24.0. With mflux PR 1039, -q takes more values, and a run without -q may load a
 # pre-quantized copy chosen by the Mac's memory; no pinned part moved.
 MAIN_6FD387F = "mflux main 6fd387f, unreleased, reviewed 2026-12-11"
-# The versions each reviewed source reports. mflux main still reports 0.24.0.
+# The versions each reviewed source reports, in review order: the newest label is the last entry. mflux main still
+# reports 0.24.0.
 REPORTED_VERSIONS = {
     RELEASED_0_24: ("0.24.0",),
     MAIN_17B47E9: ("0.24.0",),
@@ -75,8 +76,11 @@ REPORTED_VERSIONS = {
     MAIN_6FD387F: ("0.24.0",),
 }
 
-# The build_parser digests are parser_fingerprint values: they read the options and helper calls, not the wording of
-# help, help_text, description or epilog, so a reworded --help line moves no pin. Every other digest is ast_fingerprint.
+# The build_parser digests are parser_fingerprint values: they read the options and helper calls, and blank a help,
+# help_text, description or epilog value only when it is a plain string literal, so rewording such a string moves no
+# pin. The keyword itself still counts, and a value that is not a plain string (an f-string, a name, a + concatenation)
+# still moves a pin when its source changes. The POST_LOAD digests are statements_fingerprint_from values, and every
+# other digest is an ast_fingerprint value.
 BUILD_PARSER_DIGESTS = {
     RELEASED_0_24: "dd5d356295c7d1b3",
     MAIN_17B47E9: "dd5d356295c7d1b3",
@@ -127,10 +131,10 @@ PREDICT_DIGESTS = {
 # and load passes small_text_encoder=args.small_text_encoder to ZImage. The option swaps the text encoder only: it skips
 # no step, and the preview decodes the in-loop latents, not the text encoder's output, so it needs no refusal.
 # On mflux main at e62f996 (the change came with mflux PR 1021) build_parser also calls add_ssd_stream_arguments
-# (--ssd-stream / --no-ssd-stream), and load passes ssd_stream=args.ssd_stream to ZImage. The option streams the text
-# encoder's layers (the text encoder unless --small-text-encoder) and the transformer's layers from the saved weights
-# and runs the step uncompiled; it skips no step either (see MAIN_E62F996), so it needs no refusal. main()
-# and its part after load() did not move.
+# (--ssd-stream / --no-ssd-stream), and load passes ssd_stream=args.ssd_stream to ZImage. The option streams the layers
+# of the text encoder and of the transformer from the saved weights; with --small-text-encoder it streams only the
+# transformer's, and the small encoder is loaded whole. It runs the step uncompiled and skips no step either (see
+# MAIN_E62F996), so it needs no refusal. main() and its part after load() did not move.
 TURBO_BUILD_PARSER_DIGESTS = {
     RELEASED_0_24: "6e8eafd85a439db2",
     MAIN_17B47E9: "d190cdfd477c548e",
@@ -291,8 +295,8 @@ OPTIONS = {
     MAIN_6FD387F: (OPTION_STRINGS, DESTS),
 }
 # The Z-Image Turbo parser has the same option strings and dests in 0.24.0 (its image helpers take other arguments,
-# which its build_parser digest pins). On mflux main it has --small-text-encoder and --no-small-text-encoder on top, both
-# with the dest small_text_encoder.
+# which its build_parser digest pins). On mflux main it has --small-text-encoder and --no-small-text-encoder on top,
+# both with the dest small_text_encoder.
 TURBO_OPTION_STRINGS_17B47E9 = (
     "--auto-seeds", "--bake-lora", "--base-model", "--battery-percentage-stop-limit", "--compute-precision",
     "--config-from-conf", "--config-from-metadata", "--float32", "--guidance", "--height", "--help", "--image",
@@ -639,8 +643,9 @@ def private_names(source: str) -> list[str]:
 )
 def test_the_private_name_scan_sees_each_shape(source: str, private: bool) -> None:
     """Bug: the scan misses a shape of private use (a module-then-class chain, an instance, an alias, getattr with a
-    constant name, a subscript of vars() or __dict__, a _ part in an mflux module path), so shipped code uses that private name and the scan below stays
-    green; or it flags a dunder or the package's own private helpers, and the scan can never pass."""
+    constant name, a subscript of vars() or __dict__, a _ part in an mflux module path), so shipped code uses that
+    private name and the scan below stays green; or it flags a dunder or the package's own private helpers, and the scan
+    can never pass."""
     assert bool(private_names(source)) == private
 
 
@@ -739,6 +744,29 @@ def test_a_part_with_no_value_under_a_label_leaves_that_label_open() -> None:
     assert sources_not_ruled_out({"release": "a", "main": "b"}, "c", labels) == set()
 
 
+def pinned_parts() -> dict[str, tuple[Mapping[str, object], object]]:
+    """Per pinned part, its recorded values by label and the value the imported mflux has. A new pin adds its row here:
+    the whole-set checks below read the parts from this one place."""
+    return {
+        "build_parser": (BUILD_PARSER_DIGESTS, parser_fingerprint(z_image_generate.build_parser)),
+        "options": (OPTIONS, parser_options()),
+        "main": (MAIN_DIGESTS, ast_fingerprint(z_image_generate.main)),
+        "load": (LOAD_DIGESTS, ast_fingerprint(ZImageCommand.load)),
+        "generate_image": (GENERATE_IMAGE_DIGESTS, ast_fingerprint(ZImage.generate_image)),
+        "prediction step": (PREDICT_DIGESTS, prediction_step_digests()),
+        "turbo options": (TURBO_OPTIONS, parser_options(z_image_turbo_generate)),
+        **{part: (digests, fingerprint(function)) for part, (function, fingerprint, digests, _) in TURBO_PINS.items()},
+        **{part: (digests, ast_fingerprint(function)) for part, (function, digests, _) in CALLBACK_PINS.items()},
+        "path resolution rules": (PATH_RESOLUTION_RULES, path_resolution_rules()),
+        "PathResolution._check": (PATH_RESOLUTION_CHECK_DIGESTS, ast_fingerprint(PathResolution._check)),
+        "PathResolution._execute": (PATH_RESOLUTION_EXECUTE_DIGESTS, ast_fingerprint(PathResolution._execute)),
+        **{
+            f"post-load {command}": (digests, statements_fingerprint_from(main, first_statement))
+            for command, (main, first_statement, digests) in POST_LOAD.items()
+        },
+    }
+
+
 def pinned_sources(*, recorded_only: bool = False) -> dict[str, set[str]]:
     """Per pinned part, the labels of the reviewed mflux sources it leaves possible (sources_not_ruled_out), or with
     recorded_only those under which its value is recorded (reviewed_sources)."""
@@ -749,29 +777,19 @@ def pinned_sources(*, recorded_only: bool = False) -> dict[str, set[str]]:
             return reviewed_sources(accepted, actual)
         return sources_not_ruled_out(accepted, actual, labels)
 
-    return {
-        "build_parser": possible(BUILD_PARSER_DIGESTS, parser_fingerprint(z_image_generate.build_parser)),
-        "options": possible(OPTIONS, parser_options()),
-        "main": possible(MAIN_DIGESTS, ast_fingerprint(z_image_generate.main)),
-        "load": possible(LOAD_DIGESTS, ast_fingerprint(ZImageCommand.load)),
-        "generate_image": possible(GENERATE_IMAGE_DIGESTS, ast_fingerprint(ZImage.generate_image)),
-        "prediction step": possible(PREDICT_DIGESTS, prediction_step_digests()),
-        "turbo options": possible(TURBO_OPTIONS, parser_options(z_image_turbo_generate)),
-        **{
-            part: possible(digests, fingerprint(function))
-            for part, (function, fingerprint, digests, _) in TURBO_PINS.items()
-        },
-        **{
-            part: possible(digests, ast_fingerprint(function)) for part, (function, digests, _) in CALLBACK_PINS.items()
-        },
-        "path resolution rules": possible(PATH_RESOLUTION_RULES, path_resolution_rules()),
-        "PathResolution._check": possible(PATH_RESOLUTION_CHECK_DIGESTS, ast_fingerprint(PathResolution._check)),
-        "PathResolution._execute": possible(PATH_RESOLUTION_EXECUTE_DIGESTS, ast_fingerprint(PathResolution._execute)),
-        **{
-            f"post-load {command}": possible(digests, statements_fingerprint_from(main, first_statement))
-            for command, (main, first_statement, digests) in POST_LOAD.items()
-        },
-    }
+    return {part: possible(accepted, actual) for part, (accepted, actual) in pinned_parts().items()}
+
+
+def test_every_pinned_part_has_a_value_under_the_newest_label() -> None:
+    """Bug: a new label is added and one pin dict, or REPORTED_VERSIONS, is left without a row for it. The whole-set
+    check reads that part as open under the label (sources_not_ruled_out), so on that mflux source it stays green with
+    a part nobody recorded. Older labels are not checked: a part added later may have no value under them."""
+    used = {label for accepted, _ in pinned_parts().values() for label in accepted}
+    unlisted = sorted(used - set(REPORTED_VERSIONS))
+    assert not unlisted, f"labels used in the pin dicts but missing from REPORTED_VERSIONS: {unlisted}"
+    newest = list(REPORTED_VERSIONS)[-1]
+    missing = [part for part, (accepted, _) in pinned_parts().items() if newest not in accepted]
+    assert not missing, f"no value under {newest!r} for: {', '.join(missing)}; record each part's value in that source"
 
 
 def test_every_pinned_part_comes_from_one_reviewed_source() -> None:
