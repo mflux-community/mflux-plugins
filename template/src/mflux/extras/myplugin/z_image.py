@@ -87,9 +87,10 @@ def apply(model: Any, args: Namespace) -> Any:
     handle (before_generate and after_generate receive it). The template attaches nothing and returns None, so the
     command behaves exactly like mflux-generate-z-image. To change the prediction step, replace model._predict with a
     factory (transformer, compile_predict=True) -> predict that builds the step from the transformer mflux passes for
-    each image, never from model.transformer. It must accept the compile_predict keyword: mflux after 0.24.0 passes
-    it, and a one-argument factory raises TypeError there. Read "Compile and memory" in AGENTS.md before you attach
-    anything: mflux may compile the prediction step, and the handle must not keep the transformer alive."""
+    each image, never from model.transformer. It must accept the compile_predict keyword: mflux's main branch passes
+    it (the 0.24.0 release does not), and a one-argument factory raises TypeError there. Read "Compile and memory" in
+    AGENTS.md before you attach anything: mflux may compile the prediction step, and the handle must not keep the
+    transformer alive."""
     return None
 
 
