@@ -22,7 +22,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.11.2"
+          version: "0.13.15"
           enable-cache: false
       # ruff reads the nearest config for each file, so every plugin is linted with its own pyproject.toml settings
       # (scripts/ with scripts/ruff.toml). The plugin checker below fails this job when a plugin's `ruff==` dev pin

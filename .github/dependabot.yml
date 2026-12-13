@@ -15,7 +15,7 @@
 # Keep the update types in every entry: without them it would cover security updates as well.
 #
 # For uv_build and the two libraries, Dependabot takes the current version from pyproject.toml: the first X.Y.Z it
-# finds, upper bound first. Write the lower bound as X.Y.Z and an upper bound with two numbers (>=0.11.2,<0.12), or the
+# finds, upper bound first. Write the lower bound as X.Y.Z and an upper bound with two numbers (>=0.13.15,<0.14), or the
 # entry stops working.
 #
 # Not covered, so update by hand: the uv version in the workflows, and ruff, actionlint and pytest in lint.yml.
