@@ -1,6 +1,6 @@
 [build-system]
-# The backend this package is built and tested with: uv 0.11.2 (CI pins it) builds with its own uv_build 0.11.2.
-requires = ["uv_build>=0.11.2,<0.12"]
+# The backend this package is built and tested with: uv 0.13.15 (CI pins it) builds with its own uv_build 0.13.15.
+requires = ["uv_build>=0.13.15,<0.14"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]

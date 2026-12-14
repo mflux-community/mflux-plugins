@@ -47,7 +47,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.11.2"
+          version: "0.13.15"
           enable-cache: true
           cache-dependency-glob: template/uv.lock
       - run: uv sync --locked --python ${{ matrix.python }}
@@ -75,7 +75,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.11.2"
+          version: "0.13.15"
           enable-cache: true
           cache-dependency-glob: template/uv.lock
           # Its own cache key: these environments don't match the lock, so they must never save the cache that the
