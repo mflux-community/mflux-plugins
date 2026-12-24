@@ -73,12 +73,24 @@ MAIN_E62F996 = "mflux main e62f996, unreleased, reviewed 2026-11-26"
 # mflux PR 1001 dropped the all-True attention masks from the Z-Image transformer's forward, which no pin reads;
 # mlx-teacache 0.18.1 still builds them in its copy of that forward, and an all-True mask hides nothing.
 MAIN_6FD387F = "mflux main 6fd387f, unreleased, reviewed 2026-12-12"
+# Reviewed: PyPI 0.25.0 (tag v.0.25.0, commit eeb5c9f), on 2026-12-24 on CPython 3.13. Every pinned part here has its
+# 6fd387f value. This is the first release whose ZImage.generate_image passes compile_predict to _predict, and the first
+# with the SIGTERM stop and the pre-quantized loading described above. What it gives this package's commands that no pin
+# reads: by default, and not with --float32, Z-Image attention normalizes the queries and keys and applies RoPE to them
+# in one Metal kernel (mflux PR 1009). Before the Z-Image text encoder runs, the prompt's padding tokens are cut; the
+# encoder's last layer, whose output was never used, is skipped; and model.prompt_cache keeps the prompt embeddings, so
+# the next seed with the same prompt does not encode it again (mflux PR 1042). The XMP metadata of a saved image now
+# escapes the LoRA names and the model name too, not only the prompt (mflux PRs 990 and 994). Since 6fd387f, the
+# --config-from-conf replay reads two more keys, auto_size and snapback, which no Z-Image or Qwen-Image text-to-image
+# run records.
+RELEASED_0_25 = "mflux v.0.25.0 released"
 # The versions each reviewed source reports, in review order: the newest label is the last entry.
 REPORTED_VERSIONS = {
     RELEASED_0_24: ("0.24.0",),
     MAIN_17B47E9: ("0.24.0",),
     MAIN_E62F996: ("0.24.0",),
     MAIN_6FD387F: ("0.24.0",),
+    RELEASED_0_25: ("0.25.0",),
 }
 
 # The build_parser digests are parser_fingerprint values: they read the options and helper calls, and blank a help,
@@ -91,12 +103,14 @@ BUILD_PARSER_DIGESTS = {
     MAIN_17B47E9: "dd5d356295c7d1b3",
     MAIN_E62F996: "dd5d356295c7d1b3",
     MAIN_6FD387F: "dd5d356295c7d1b3",
+    RELEASED_0_25: "dd5d356295c7d1b3",
 }
 MAIN_DIGESTS = {
     RELEASED_0_24: "1f3058eda927d0fe",
     MAIN_17B47E9: "1f3058eda927d0fe",
     MAIN_E62F996: "1f3058eda927d0fe",
     MAIN_6FD387F: "1f3058eda927d0fe",
+    RELEASED_0_25: "1f3058eda927d0fe",
 }
 # ZImageCommand.load, which _core.run calls for the model: it builds the ZImage, calls VAEDecodeOptions.apply(args,
 # model) and returns the model.
@@ -105,6 +119,7 @@ LOAD_DIGESTS = {
     MAIN_17B47E9: "d91dfaa735845a7b",
     MAIN_E62F996: "d91dfaa735845a7b",
     MAIN_6FD387F: "d91dfaa735845a7b",
+    RELEASED_0_25: "d91dfaa735845a7b",
 }
 # ZImage.generate_image, the method tests/_fakes.py's FakeZImage.generate_image reproduces up to the image record.
 GENERATE_IMAGE_DIGESTS = {
@@ -112,6 +127,7 @@ GENERATE_IMAGE_DIGESTS = {
     MAIN_17B47E9: "061ebd266b779369",
     MAIN_E62F996: "0f58ac0d9f35cc5f",
     MAIN_6FD387F: "0f58ac0d9f35cc5f",
+    RELEASED_0_25: "0f58ac0d9f35cc5f",
 }
 # ZImage._predict, which LoopingFakeZImage.denoise calls with the keywords ZImage.generate_image passes it (refusing
 # any outside PREDICT_KEYWORDS in tests/_fakes.py), and which mlx-teacache replaces on the model.
@@ -120,6 +136,7 @@ PREDICT_DIGESTS = {
     MAIN_17B47E9: "016c64c92ceefbdf",
     MAIN_E62F996: "09a1c99925ad1929",
     MAIN_6FD387F: "09a1c99925ad1929",
+    RELEASED_0_25: "09a1c99925ad1929",
 }
 
 # Every option string and dest of the Z-Image parser, sorted. build_parser's digest sees only the helper calls it
@@ -147,6 +164,7 @@ OPTIONS = {
     MAIN_17B47E9: (OPTION_STRINGS, DESTS),
     MAIN_E62F996: (OPTION_STRINGS, DESTS),
     MAIN_6FD387F: (OPTION_STRINGS, DESTS),
+    RELEASED_0_25: (OPTION_STRINGS, DESTS),
 }
 
 # The Qwen-Image command's parts, reviewed on PyPI 0.24.0 (qwen_image_generate.py, variants/txt2img/qwen_image.py and
@@ -157,36 +175,42 @@ QWEN_BUILD_PARSER_DIGESTS = {
     MAIN_17B47E9: "8c29b8e9b296d0ab",
     MAIN_E62F996: "8c29b8e9b296d0ab",
     MAIN_6FD387F: "8c29b8e9b296d0ab",
+    RELEASED_0_25: "8c29b8e9b296d0ab",
 }
 QWEN_MAIN_DIGESTS = {
     RELEASED_0_24: "74c1b41aa77a0ef0",
     MAIN_17B47E9: "74c1b41aa77a0ef0",
     MAIN_E62F996: "74c1b41aa77a0ef0",
     MAIN_6FD387F: "74c1b41aa77a0ef0",
+    RELEASED_0_25: "74c1b41aa77a0ef0",
 }
 QWEN_VALIDATE_DIGESTS = {
     RELEASED_0_24: "7e09191dff32f856",
     MAIN_17B47E9: "7e09191dff32f856",
     MAIN_E62F996: "7e09191dff32f856",
     MAIN_6FD387F: "7e09191dff32f856",
+    RELEASED_0_25: "7e09191dff32f856",
 }
 QWEN_LOAD_DIGESTS = {
     RELEASED_0_24: "b18636d16409e098",
     MAIN_17B47E9: "b18636d16409e098",
     MAIN_E62F996: "b18636d16409e098",
     MAIN_6FD387F: "b18636d16409e098",
+    RELEASED_0_25: "b18636d16409e098",
 }
 QWEN_GENERATE_DIGESTS = {
     RELEASED_0_24: "ee92a1a33b87793d",
     MAIN_17B47E9: "ee92a1a33b87793d",
     MAIN_E62F996: "ee92a1a33b87793d",
     MAIN_6FD387F: "ee92a1a33b87793d",
+    RELEASED_0_25: "ee92a1a33b87793d",
 }
 QWEN_GENERATE_IMAGE_DIGESTS = {
     RELEASED_0_24: "9e6846e3f5ed09bb",
     MAIN_17B47E9: "9e6846e3f5ed09bb",
     MAIN_E62F996: "9e6846e3f5ed09bb",
     MAIN_6FD387F: "9e6846e3f5ed09bb",
+    RELEASED_0_25: "9e6846e3f5ed09bb",
 }
 # Per pinned Qwen part: the function, the fingerprint its values are, its recorded values, and what to bring in line
 # when it moves.
@@ -251,6 +275,7 @@ QWEN_OPTIONS = {
     MAIN_17B47E9: (QWEN_OPTION_STRINGS, QWEN_DESTS),
     MAIN_E62F996: (QWEN_OPTION_STRINGS, QWEN_DESTS),
     MAIN_6FD387F: (QWEN_OPTION_STRINGS, QWEN_DESTS),
+    RELEASED_0_25: (QWEN_OPTION_STRINGS, QWEN_DESTS),
 }
 
 # Per adapter: the mirrored mflux main(), its first statement after the pre-load block, and the digest of everything
@@ -265,6 +290,7 @@ POST_LOAD = {
             MAIN_17B47E9: "812cb2e320c4eaee",
             MAIN_E62F996: "812cb2e320c4eaee",
             MAIN_6FD387F: "812cb2e320c4eaee",
+            RELEASED_0_25: "812cb2e320c4eaee",
         },
     ),
     # mflux's Qwen main() resolves the sizes into a copy of args before its seed loop; _core.run passes the parsed
@@ -277,6 +303,7 @@ POST_LOAD = {
             MAIN_17B47E9: "ff216a1e1a70ec70",
             MAIN_E62F996: "ff216a1e1a70ec70",
             MAIN_6FD387F: "ff216a1e1a70ec70",
+            RELEASED_0_25: "ff216a1e1a70ec70",
         },
     ),
 }
@@ -313,6 +340,13 @@ PATH_RESOLUTION_RULES = {
         (3, "hf_download", "is_hf_format", "Download from HuggingFace"),
         (4, "error", "always", "Path not found"),
     ],
+    RELEASED_0_25: [
+        (0, "none", "is_none", "Use local filesystem path"),
+        (1, "local", "exists_locally", "Use local filesystem path"),
+        (2, "hf_cached", "is_hf_cached", "Use cached HuggingFace files (no network)"),
+        (3, "hf_download", "is_hf_format", "Download from HuggingFace"),
+        (4, "error", "always", "Path not found"),
+    ],
 }
 # PathResolution._check and _execute, which decide what each rule above tests and does. _core.REVIEWED_PATH_RULES
 # names the rules, not what they do; these two pin that.
@@ -321,12 +355,14 @@ PATH_RESOLUTION_CHECK_DIGESTS = {
     MAIN_17B47E9: "b0f9ed4e22018374",
     MAIN_E62F996: "b0f9ed4e22018374",
     MAIN_6FD387F: "b0f9ed4e22018374",
+    RELEASED_0_25: "b0f9ed4e22018374",
 }
 PATH_RESOLUTION_EXECUTE_DIGESTS = {
     RELEASED_0_24: "c7fd6091bc7ea323",
     MAIN_17B47E9: "c7fd6091bc7ea323",
     MAIN_E62F996: "c7fd6091bc7ea323",
     MAIN_6FD387F: "c7fd6091bc7ea323",
+    RELEASED_0_25: "c7fd6091bc7ea323",
 }
 
 REVIEW_FIRST = (
