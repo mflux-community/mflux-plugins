@@ -68,12 +68,23 @@ MAIN_E62F996 = "mflux main e62f996, unreleased, reviewed 2026-11-26"
 # the Mac's memory. Both reach this package's command, through mflux's parser and load(). No pin reads them: OPTIONS
 # holds option names, not the values an option takes, and the model class load() builds picks the weights.
 MAIN_6FD387F = "mflux main 6fd387f, unreleased, reviewed 2026-12-12"
+# Reviewed: PyPI 0.25.0 (tag v.0.25.0, commit eeb5c9f), on 2026-12-24 on CPython 3.13. Every pinned part here has its
+# 6fd387f value. This is the first release whose ZImage.generate_image passes compile_predict to _predict, and the first
+# with the SIGTERM stop and the pre-quantized loading described above. What it gives this package's command that no pin
+# reads: by default, and not with --float32, Z-Image attention normalizes the queries and keys and applies RoPE to them
+# in one Metal kernel (mflux PR 1009). Before the Z-Image text encoder runs, the prompt's padding tokens are cut; the
+# encoder's last layer, whose output was never used, is skipped; and model.prompt_cache keeps the prompt embeddings, so
+# the next seed with the same prompt does not encode it again (mflux PR 1042). The XMP metadata of a saved image now
+# escapes the LoRA names and the model name too, not only the prompt (mflux PRs 990 and 994). Since 6fd387f, the
+# --config-from-conf replay reads two more keys, auto_size and snapback, which no Z-Image run records.
+RELEASED_0_25 = "mflux v.0.25.0 released"
 # The versions each reviewed source reports, in review order: the newest label is the last entry.
 REPORTED_VERSIONS = {
     RELEASED_0_24: ("0.24.0",),
     MAIN_17B47E9: ("0.24.0",),
     MAIN_E62F996: ("0.24.0",),
     MAIN_6FD387F: ("0.24.0",),
+    RELEASED_0_25: ("0.25.0",),
 }
 
 # The build_parser digest is a parser_fingerprint value: it reads the options and helper calls, and blanks a help,
@@ -86,12 +97,14 @@ BUILD_PARSER_DIGESTS = {
     MAIN_17B47E9: "dd5d356295c7d1b3",
     MAIN_E62F996: "dd5d356295c7d1b3",
     MAIN_6FD387F: "dd5d356295c7d1b3",
+    RELEASED_0_25: "dd5d356295c7d1b3",
 }
 MAIN_DIGESTS = {
     RELEASED_0_24: "1f3058eda927d0fe",
     MAIN_17B47E9: "1f3058eda927d0fe",
     MAIN_E62F996: "1f3058eda927d0fe",
     MAIN_6FD387F: "1f3058eda927d0fe",
+    RELEASED_0_25: "1f3058eda927d0fe",
 }
 # ZImageCommand.load, which _core.run calls for the model: it builds the ZImage, calls VAEDecodeOptions.apply(args,
 # model) and returns the model.
@@ -100,6 +113,7 @@ LOAD_DIGESTS = {
     MAIN_17B47E9: "d91dfaa735845a7b",
     MAIN_E62F996: "d91dfaa735845a7b",
     MAIN_6FD387F: "d91dfaa735845a7b",
+    RELEASED_0_25: "d91dfaa735845a7b",
 }
 # ZImage.generate_image, the method tests/_fakes.py's FakeZImage.generate_image reproduces up to the image record.
 GENERATE_IMAGE_DIGESTS = {
@@ -107,6 +121,7 @@ GENERATE_IMAGE_DIGESTS = {
     MAIN_17B47E9: "061ebd266b779369",
     MAIN_E62F996: "0f58ac0d9f35cc5f",
     MAIN_6FD387F: "0f58ac0d9f35cc5f",
+    RELEASED_0_25: "0f58ac0d9f35cc5f",
 }
 # ZImage._predict, the factory a plugin replaces to keep per-step state, and the chip check that decides whether mflux
 # compiles the step it returns. AGENTS.md's "Compile and memory" section describes both.
@@ -115,6 +130,7 @@ PREDICT_DIGESTS = {
     MAIN_17B47E9: ("016c64c92ceefbdf", "3264a79fbfa0f1a5"),
     MAIN_E62F996: ("09a1c99925ad1929", "3264a79fbfa0f1a5"),
     MAIN_6FD387F: ("09a1c99925ad1929", "3264a79fbfa0f1a5"),
+    RELEASED_0_25: ("09a1c99925ad1929", "3264a79fbfa0f1a5"),
 }
 
 # Every option string and dest of the Z-Image parser, sorted. build_parser's digest sees only the helper calls it
@@ -142,6 +158,7 @@ OPTIONS = {
     MAIN_17B47E9: (OPTION_STRINGS, DESTS),
     MAIN_E62F996: (OPTION_STRINGS, DESTS),
     MAIN_6FD387F: (OPTION_STRINGS, DESTS),
+    RELEASED_0_25: (OPTION_STRINGS, DESTS),
 }
 
 # Per adapter: the mirrored mflux main(), its first statement after the pre-load block, and the digest of everything
@@ -156,6 +173,7 @@ POST_LOAD = {
             MAIN_17B47E9: "812cb2e320c4eaee",
             MAIN_E62F996: "812cb2e320c4eaee",
             MAIN_6FD387F: "812cb2e320c4eaee",
+            RELEASED_0_25: "812cb2e320c4eaee",
         },
     ),
 }
@@ -192,6 +210,13 @@ PATH_RESOLUTION_RULES = {
         (3, "hf_download", "is_hf_format", "Download from HuggingFace"),
         (4, "error", "always", "Path not found"),
     ],
+    RELEASED_0_25: [
+        (0, "none", "is_none", "Use local filesystem path"),
+        (1, "local", "exists_locally", "Use local filesystem path"),
+        (2, "hf_cached", "is_hf_cached", "Use cached HuggingFace files (no network)"),
+        (3, "hf_download", "is_hf_format", "Download from HuggingFace"),
+        (4, "error", "always", "Path not found"),
+    ],
 }
 # PathResolution._check and _execute, which decide what each rule above tests and does. _core.REVIEWED_PATH_RULES
 # names the rules, not what they do; these two pin that.
@@ -200,12 +225,14 @@ PATH_RESOLUTION_CHECK_DIGESTS = {
     MAIN_17B47E9: "b0f9ed4e22018374",
     MAIN_E62F996: "b0f9ed4e22018374",
     MAIN_6FD387F: "b0f9ed4e22018374",
+    RELEASED_0_25: "b0f9ed4e22018374",
 }
 PATH_RESOLUTION_EXECUTE_DIGESTS = {
     RELEASED_0_24: "c7fd6091bc7ea323",
     MAIN_17B47E9: "c7fd6091bc7ea323",
     MAIN_E62F996: "c7fd6091bc7ea323",
     MAIN_6FD387F: "c7fd6091bc7ea323",
+    RELEASED_0_25: "c7fd6091bc7ea323",
 }
 
 REVIEW_FIRST = (

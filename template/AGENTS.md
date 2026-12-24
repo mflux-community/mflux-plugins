@@ -84,7 +84,7 @@ that copies more adds its file there.
 - mflux builds Z-Image's prediction step with `ZImage._predict(transformer)` and wraps it in `mx.compile`, with no
   `inputs` or `outputs`, on M1 and M2 Max and Ultra chips and on M3 and newer chips, but not on base or Pro M1 and M2
   chips (`mflux/models/z_image/variants/z_image.py` and `AppleSiliconUtil.is_m1_or_m2` in
-  `mflux/utils/apple_silicon.py`). On mflux's main branch after 0.24.0 (unreleased), `generate_image` passes the
+  `mflux/utils/apple_silicon.py`). On 0.25.0, `generate_image` passes the
   `compile_predict` argument of `_predict` as false when `--ssd-stream` is set, and the step then stays eager.
   `--ssd-stream` is an option of `mflux-generate-z-image-turbo`; the base command this template wraps has no such
   option. 0.24.0 has neither `--ssd-stream` nor `compile_predict` and compiles on the chips above. CI runs on a base
@@ -96,7 +96,7 @@ that copies more adds its file there.
   that compile, an eager step also changes the speed and, slightly, the output, so measure your plugin against plain
   mflux running the same step eagerly.
 - `_predict` is a factory `(transformer, compile_predict=True) -> predict`. mflux calls it once per image as
-  `self._predict(self.transformer)` on 0.24.0 and, on mflux's main branch after 0.24.0 (mflux PR 1021), with a
+  `self._predict(self.transformer)` on 0.24.0 and, on 0.25.0 (mflux PR 1021), with a
   `compile_predict` keyword (`self._predict(self.transformer, compile_predict=not self.ssd_stream)`). A replacement
   must accept that keyword, or every run raises `TypeError`. mflux deletes the step after the loop. Build your step
   from the `transformer` argument and never close over `model.transformer`, or `--low-ram` keeps the weights alive
