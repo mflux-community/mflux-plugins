@@ -67,13 +67,24 @@ MAIN_E62F996 = "mflux main e62f996, unreleased, reviewed 2026-11-26"
 # ends them at once, as on 0.24.0. With mflux PR 1039, -q takes more values, and a run without -q may load a
 # pre-quantized copy chosen by the Mac's memory; no pinned part moved.
 MAIN_6FD387F = "mflux main 6fd387f, unreleased, reviewed 2026-12-11"
-# The versions each reviewed source reports, in review order: the newest label is the last entry. mflux main still
-# reports 0.24.0.
+# Reviewed: PyPI 0.25.0 (tag v.0.25.0, commit eeb5c9f), against the 6fd387f values, on CPython 3.13. Every pinned part
+# has its 6fd387f value, so the release carries what the three main labels above describe. A user of this package also
+# gets changes that no pin reads. By default, and not with --float32, the transformer's attention applies the query and
+# key norms and the rotary embedding in one fused Metal kernel (mflux PR 1009). With mflux PR 1042 a prompt is encoded
+# without its padding tokens and without the text encoder's last layer, whose output was never used, and
+# ZImage._encode_prompts keeps the embeddings in model.prompt_cache, so a later seed with the same prompt does not
+# encode it again. The preview decodes the in-loop latents, so it needs no change for any of these. With mflux PRs 990
+# and 994 the XMP metadata of a saved PNG also escapes &, < and > in the model and LoRA names, and mflux's metadata
+# reader reads the XMP fields back.
+RELEASED_0_25 = "mflux v.0.25.0 released"
+# The versions each reviewed source reports, in review order: the newest label is the last entry. The three main
+# commits come before the 0.25.0 release and still report 0.24.0.
 REPORTED_VERSIONS = {
     RELEASED_0_24: ("0.24.0",),
     MAIN_17B47E9: ("0.24.0",),
     MAIN_E62F996: ("0.24.0",),
     MAIN_6FD387F: ("0.24.0",),
+    RELEASED_0_25: ("0.25.0",),
 }
 
 # The build_parser digests are parser_fingerprint values: they read the options and helper calls, and blank a help,
@@ -86,12 +97,14 @@ BUILD_PARSER_DIGESTS = {
     MAIN_17B47E9: "dd5d356295c7d1b3",
     MAIN_E62F996: "dd5d356295c7d1b3",
     MAIN_6FD387F: "dd5d356295c7d1b3",
+    RELEASED_0_25: "dd5d356295c7d1b3",
 }
 MAIN_DIGESTS = {
     RELEASED_0_24: "1f3058eda927d0fe",
     MAIN_17B47E9: "1f3058eda927d0fe",
     MAIN_E62F996: "1f3058eda927d0fe",
     MAIN_6FD387F: "1f3058eda927d0fe",
+    RELEASED_0_25: "1f3058eda927d0fe",
 }
 # ZImageCommand.load, which _core.run calls for the model: it builds the ZImage, calls VAEDecodeOptions.apply(args,
 # model) and returns the model.
@@ -100,6 +113,7 @@ LOAD_DIGESTS = {
     MAIN_17B47E9: "d91dfaa735845a7b",
     MAIN_E62F996: "d91dfaa735845a7b",
     MAIN_6FD387F: "d91dfaa735845a7b",
+    RELEASED_0_25: "d91dfaa735845a7b",
 }
 # ZImage.generate_image, the method tests/_fakes.py's FakeZImage.generate_image reproduces up to the image record.
 # On mflux main it builds generation_parameters through ZImage._generation_parameters(), which adds
@@ -110,6 +124,7 @@ GENERATE_IMAGE_DIGESTS = {
     MAIN_17B47E9: "061ebd266b779369",
     MAIN_E62F996: "0f58ac0d9f35cc5f",
     MAIN_6FD387F: "0f58ac0d9f35cc5f",
+    RELEASED_0_25: "0f58ac0d9f35cc5f",
 }
 # ZImage._predict, the factory that builds the denoising step, and the chip check that decides whether mflux compiles
 # that step (mx.compile, except on M1 and M2, and on mflux main at e62f996 also except with --ssd-stream, a change
@@ -121,6 +136,7 @@ PREDICT_DIGESTS = {
     MAIN_17B47E9: ("016c64c92ceefbdf", "3264a79fbfa0f1a5"),
     MAIN_E62F996: ("09a1c99925ad1929", "3264a79fbfa0f1a5"),
     MAIN_6FD387F: ("09a1c99925ad1929", "3264a79fbfa0f1a5"),
+    RELEASED_0_25: ("09a1c99925ad1929", "3264a79fbfa0f1a5"),
 }
 
 # The Z-Image Turbo command's parts. Its main() parses, warns about --vae-tiling and about the options Turbo ignores
@@ -140,18 +156,21 @@ TURBO_BUILD_PARSER_DIGESTS = {
     MAIN_17B47E9: "d190cdfd477c548e",
     MAIN_E62F996: "0147c9c9f5b642e4",
     MAIN_6FD387F: "0147c9c9f5b642e4",
+    RELEASED_0_25: "0147c9c9f5b642e4",
 }
 TURBO_MAIN_DIGESTS = {
     RELEASED_0_24: "11546c660ef3fb41",
     MAIN_17B47E9: "11546c660ef3fb41",
     MAIN_E62F996: "11546c660ef3fb41",
     MAIN_6FD387F: "11546c660ef3fb41",
+    RELEASED_0_25: "11546c660ef3fb41",
 }
 TURBO_LOAD_DIGESTS = {
     RELEASED_0_24: "3441d988220ed998",
     MAIN_17B47E9: "7c89744d5b0f8ce5",
     MAIN_E62F996: "1a9a1a740a1d4f6d",
     MAIN_6FD387F: "1a9a1a740a1d4f6d",
+    RELEASED_0_25: "1a9a1a740a1d4f6d",
 }
 # Per pinned Turbo part: the function, the fingerprint its values are, its recorded values, and what to bring in line
 # when it moves.
@@ -195,6 +214,7 @@ CALLBACK_PINS = {
             MAIN_17B47E9: "22531d11c18f9662",
             MAIN_E62F996: "22531d11c18f9662",
             MAIN_6FD387F: "1615123ea97eaef4",
+            RELEASED_0_25: "1615123ea97eaef4",
         },
         "FakeLivePreview.call_in_loop and the order tests in tests/test_run.py",
     ),
@@ -205,6 +225,7 @@ CALLBACK_PINS = {
             MAIN_17B47E9: "88aa95a1710be75f",
             MAIN_E62F996: "88aa95a1710be75f",
             MAIN_6FD387F: "88aa95a1710be75f",
+            RELEASED_0_25: "88aa95a1710be75f",
         },
         "_core.run, which registers the preview on model.callbacks first",
     ),
@@ -215,6 +236,7 @@ CALLBACK_PINS = {
             MAIN_17B47E9: "ffeeb63f7a540385",
             MAIN_E62F996: "ffeeb63f7a540385",
             MAIN_6FD387F: "c19003de3f7e0e2a",
+            RELEASED_0_25: "c19003de3f7e0e2a",
         },
         "_core.run, which registers the preview before this call so it runs ahead of mflux's callbacks",
     ),
@@ -252,6 +274,13 @@ PATH_RESOLUTION_RULES = {
         (3, "hf_download", "is_hf_format", "Download from HuggingFace"),
         (4, "error", "always", "Path not found"),
     ],
+    RELEASED_0_25: [
+        (0, "none", "is_none", "Use local filesystem path"),
+        (1, "local", "exists_locally", "Use local filesystem path"),
+        (2, "hf_cached", "is_hf_cached", "Use cached HuggingFace files (no network)"),
+        (3, "hf_download", "is_hf_format", "Download from HuggingFace"),
+        (4, "error", "always", "Path not found"),
+    ],
 }
 # PathResolution._check and _execute, which decide what each rule above tests and does. _core.REVIEWED_PATH_RULES
 # names the rules, not what they do; these two pin that.
@@ -260,12 +289,14 @@ PATH_RESOLUTION_CHECK_DIGESTS = {
     MAIN_17B47E9: "b0f9ed4e22018374",
     MAIN_E62F996: "b0f9ed4e22018374",
     MAIN_6FD387F: "b0f9ed4e22018374",
+    RELEASED_0_25: "b0f9ed4e22018374",
 }
 PATH_RESOLUTION_EXECUTE_DIGESTS = {
     RELEASED_0_24: "c7fd6091bc7ea323",
     MAIN_17B47E9: "c7fd6091bc7ea323",
     MAIN_E62F996: "c7fd6091bc7ea323",
     MAIN_6FD387F: "c7fd6091bc7ea323",
+    RELEASED_0_25: "c7fd6091bc7ea323",
 }
 
 # Every option string and dest of the Z-Image parser, sorted. build_parser's digest sees only the helper calls it
@@ -293,6 +324,7 @@ OPTIONS = {
     MAIN_17B47E9: (OPTION_STRINGS, DESTS),
     MAIN_E62F996: (OPTION_STRINGS, DESTS),
     MAIN_6FD387F: (OPTION_STRINGS, DESTS),
+    RELEASED_0_25: (OPTION_STRINGS, DESTS),
 }
 # The Z-Image Turbo parser has the same option strings and dests in 0.24.0 (its image helpers take other arguments,
 # which its build_parser digest pins). On mflux main it has --small-text-encoder and --no-small-text-encoder on top,
@@ -342,6 +374,7 @@ TURBO_OPTIONS = {
     MAIN_17B47E9: (TURBO_OPTION_STRINGS_17B47E9, TURBO_DESTS_17B47E9),
     MAIN_E62F996: (TURBO_OPTION_STRINGS_E62F996, TURBO_DESTS_E62F996),
     MAIN_6FD387F: (TURBO_OPTION_STRINGS_E62F996, TURBO_DESTS_E62F996),
+    RELEASED_0_25: (TURBO_OPTION_STRINGS_E62F996, TURBO_DESTS_E62F996),
 }
 
 # Per adapter: the mirrored mflux main(), its first statement after the pre-load block, and the digest of everything
@@ -356,6 +389,7 @@ POST_LOAD = {
             MAIN_17B47E9: "812cb2e320c4eaee",
             MAIN_E62F996: "812cb2e320c4eaee",
             MAIN_6FD387F: "812cb2e320c4eaee",
+            RELEASED_0_25: "812cb2e320c4eaee",
         },
     ),
     "mflux-generate-z-image-turbo-taef": (
@@ -366,6 +400,7 @@ POST_LOAD = {
             MAIN_17B47E9: "29bb850d11014ea6",
             MAIN_E62F996: "29bb850d11014ea6",
             MAIN_6FD387F: "29bb850d11014ea6",
+            RELEASED_0_25: "29bb850d11014ea6",
         },
     ),
 }
