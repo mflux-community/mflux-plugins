@@ -72,6 +72,11 @@ These refusals only explain the problem:
 ### Checks made while the model loads
 
 Checks mflux makes while it loads the model end with mflux's own error, a traceback and exit code 1, as with the plain
-mflux command. On mflux's main branch after 0.24.0 (in no release as of 2026-12-12, when 0.24.0 is the newest), the
-Turbo command has such checks for `--ssd-stream`: it stops when the run also has a `-q` bit width (3, 4, 5, 6 or 8;
-`-q 16`, `bf16`, `none`, `off` and `0` pass), `--compute-precision`, or a LoRA without `--no-bake-lora`.
+mflux command. On mflux 0.25.0, the Turbo command has such checks for `--ssd-stream`: it stops when the run also has a
+`-q` bit width (3, 4, 5, 6 or 8; `-q 16`, `bf16`, `none`, `off` and `0` pass), `--compute-precision`, or a LoRA without
+`--no-bake-lora`. A setting that `-C` restores from an earlier image counts too.
+
+Without `-q`, the bit-width check does not apply, and for a built-in model mflux usually streams the published copy it
+picks by the Mac's memory. Below 64 GB that copy is quantized, and mflux's Z-Image README says that streaming a
+quantized model has not been run. To stream the unquantized weights, name the copy from that README's example:
+`--model mflux-community/z-image-turbo-mflux-bf16`.
