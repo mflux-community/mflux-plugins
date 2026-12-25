@@ -6,8 +6,12 @@ update: read mflux's diff of the command's file (src/mflux/models/z_image/cli/z_
 z_image_turbo_generate.py), bring z_image.py or z_image_turbo.py (and _core.run, if the flow after load() changed) in
 line with it, then add the values the failure messages print under a new label."""
 
+import argparse
 import ast
+import functools
+import importlib
 import importlib.metadata
+import importlib.util
 import inspect
 import json
 import sys
@@ -25,6 +29,7 @@ from _fingerprint import ast_fingerprint, function_body_dumps, parser_fingerprin
 from mflux.callbacks.callback_manager import CallbackManager
 from mflux.callbacks.callback_registry import CallbackRegistry
 from mflux.callbacks.generation_context import GenerationContext
+from mflux.cli.defaults import defaults
 from mflux.cli.parser.parsers import CommandLineParser
 from mflux.models.common.config.model_config import ModelConfig
 from mflux.models.common.resolution.path_resolution import PathResolution
@@ -59,20 +64,29 @@ MAIN_17B47E9 = "mflux main 17b47e9, unreleased, reviewed 2026-11-08"
 # preview decodes those latents with its own decoder and never reads the transformer, so the option needs no refusal.
 # The Z-Image command, the callback plumbing and the model-path rules did not move.
 MAIN_E62F996 = "mflux main e62f996, unreleased, reviewed 2026-11-26"
-# Reviewed: 6fd387f, against the e62f996 values, on CPython 3.13. Since e62f996 (the change came with mflux PR 1029),
-# a CLI decorated with GracefulShutdown stops at the next step boundary on SIGTERM. Of the pinned digests only
-# GenerationContext.in_loop and CallbackManager.register_callbacks moved (see CALLBACK_PINS); every other value is the
-# e62f996 one. The same change put the GracefulShutdown.cli_entrypoint decorator on main() of both Z-Image commands;
-# the main() digests leave decorators out, so they did not move. This package's commands do not carry it, so SIGTERM
-# ends them at once, as on 0.24.0. With mflux PR 1039, -q takes more values, and a run without -q may load a
-# pre-quantized copy chosen by the Mac's memory; no pinned part moved.
+# Reviewed: 6fd387f, against the e62f996 values, on CPython 3.13. mflux PR 1029 put the
+# GracefulShutdown.cli_entrypoint decorator on main() of both Z-Image commands: once mflux's callbacks are registered,
+# SIGTERM stops a run at the end of the current step or of the next one. Of the parts pinned under e62f996 only
+# GenerationContext.in_loop and CallbackManager.register_callbacks moved with it (see CALLBACK_PINS). The main() digests
+# leave decorators out, so they did not move. This package's commands carry the decorator too, through
+# _core.graceful_stop; tests/test_graceful_stop.py compares the two. With mflux PR 1039, -q also takes 16, bf16, none,
+# off and 0, and a run without -q may load a pre-quantized copy chosen by the Mac's memory. Both reach this package's
+# commands, through mflux's parser and load(). OPTIONS and TURBO_OPTIONS hold option names, not the values an option
+# takes, so QUANTIZE_ACTIONS pins how -q reads its value, and PREQUANTIZED_RESOLVE_DIGESTS pins the method that picks
+# the weights.
 MAIN_6FD387F = "mflux main 6fd387f, unreleased, reviewed 2026-12-11"
 # Reviewed: PyPI 0.25.0 (tag v.0.25.0, commit eeb5c9f), against the 6fd387f values, on CPython 3.13. Every pinned part
-# has its 6fd387f value, so the release carries what the three main labels above describe. A user of this package also
-# gets changes that no pin reads. By default, and not with --float32, the transformer's attention applies the query and
-# key norms and the rotary embedding in one fused Metal kernel (mflux PR 1009). With mflux PR 1042 a prompt is encoded
-# without its padding tokens and without the text encoder's last layer, whose output was never used, and
-# ZImage._encode_prompts keeps the embeddings in model.prompt_cache, so a later seed with the same prompt does not
+# has its 6fd387f value, so the release carries what the three main labels above describe. It is the first release with
+# the SIGTERM stop, which this package's commands have too, and with the pre-quantized loading. What that loading
+# changes when --model names no other weights: a run without -q usually loads a pre-quantized copy chosen by the Mac's
+# memory (from 64 GB up the bf16 copy, which is not quantized), where 0.24.0 loaded unquantized weights; -q N usually
+# loads the published copy of that level, where 0.24.0 quantized the original weights at load.
+# PrequantizedResolution._resolve has the exceptions. The decoder variant comes from the model config, which is the same
+# for a copy, and the preview reads the in-loop latents, not the weights, so neither needs a change. A user of this
+# package also gets changes that no pin reads. By default, and not with --float32, the transformer's attention applies
+# the query and key norms and the rotary embedding in one fused Metal kernel (mflux PR 1009). With mflux PR 1042 a
+# prompt is encoded without its padding tokens and without the text encoder's last layer, whose output was never used,
+# and ZImage._encode_prompts keeps the embeddings in model.prompt_cache, so a later seed with the same prompt does not
 # encode it again. The preview decodes the in-loop latents, so it needs no change for any of these. With mflux PRs 990
 # and 994 the XMP metadata of a saved PNG also escapes &, < and > in the model and LoRA names, and mflux's metadata
 # reader reads the XMP fields back.
@@ -116,9 +130,9 @@ LOAD_DIGESTS = {
     RELEASED_0_25: "d91dfaa735845a7b",
 }
 # ZImage.generate_image, the method tests/_fakes.py's FakeZImage.generate_image reproduces up to the image record.
-# On mflux main it builds generation_parameters through ZImage._generation_parameters(), which adds
-# "small_text_encoder": True on a model built with the flag. On mflux main at e62f996 (the change came with mflux
-# PR 1021) it also passes compile_predict to _predict (see MAIN_E62F996); the record it builds did not move.
+# From 17b47e9 on, 0.25.0 included, it builds generation_parameters through ZImage._generation_parameters(), which adds
+# "small_text_encoder": True on a model built with the flag. From e62f996 on (mflux PR 1021), 0.25.0 included, it also
+# passes compile_predict to _predict (see MAIN_E62F996); the record it builds did not move.
 GENERATE_IMAGE_DIGESTS = {
     RELEASED_0_24: "88204535dc85b78e",
     MAIN_17B47E9: "061ebd266b779369",
@@ -127,10 +141,10 @@ GENERATE_IMAGE_DIGESTS = {
     RELEASED_0_25: "0f58ac0d9f35cc5f",
 }
 # ZImage._predict, the factory that builds the denoising step, and the chip check that decides whether mflux compiles
-# that step (mx.compile, except on M1 and M2, and on mflux main at e62f996 also except with --ssd-stream, a change
-# that came with mflux PR 1021). The preview relies on running outside it: generate_image calls the in-loop callbacks
-# after the step, on the latents it returned. A callback traced into a compiled step would write its preview once,
-# while tracing, and never again.
+# that step (mx.compile, except on M1 and M2, and from e62f996 on, 0.25.0 included, also except with --ssd-stream, a
+# change that came with mflux PR 1021). The preview relies on running outside it: generate_image calls the in-loop
+# callbacks after the step, on the latents it returned. A callback traced into a compiled step would write its preview
+# once, while tracing, and never again.
 PREDICT_DIGESTS = {
     RELEASED_0_24: ("016c64c92ceefbdf", "3264a79fbfa0f1a5"),
     MAIN_17B47E9: ("016c64c92ceefbdf", "3264a79fbfa0f1a5"),
@@ -141,12 +155,12 @@ PREDICT_DIGESTS = {
 
 # The Z-Image Turbo command's parts. Its main() parses, warns about --vae-tiling and about the options Turbo ignores
 # (IGNORED_OPTIONS: --guidance, --negative-prompt), then loads, registers mflux's callbacks and runs the same per-seed
-# generate/save loop as the Z-Image command. It has no validate() call before load(); ZImageTurboCommand.load builds
-# the same ZImage class from ZImageTurboCommand.validate and applies VAEDecodeOptions like ZImageCommand.load.
-# On mflux main build_parser adds add_small_text_encoder_arguments (--small-text-encoder / --no-small-text-encoder),
-# and load passes small_text_encoder=args.small_text_encoder to ZImage. The option swaps the text encoder only: it skips
-# no step, and the preview decodes the in-loop latents, not the text encoder's output, so it needs no refusal.
-# On mflux main at e62f996 (the change came with mflux PR 1021) build_parser also calls add_ssd_stream_arguments
+# generate/save loop as the Z-Image command. It has no validate() call before load(); ZImageTurboCommand.load builds the
+# same ZImage class from ZImageTurboCommand.validate and applies VAEDecodeOptions like ZImageCommand.load. From 17b47e9
+# on, 0.25.0 included, build_parser adds add_small_text_encoder_arguments (--small-text-encoder /
+# --no-small-text-encoder), and load passes small_text_encoder=args.small_text_encoder to ZImage. The option swaps the
+# text encoder only: it skips no step, and the preview decodes the in-loop latents, not the text encoder's output, so it
+# needs no refusal. From e62f996 on (mflux PR 1021), 0.25.0 included, build_parser also calls add_ssd_stream_arguments
 # (--ssd-stream / --no-ssd-stream), and load passes ssd_stream=args.ssd_stream to ZImage. The option streams the layers
 # of the text encoder and of the transformer from the saved weights; with --small-text-encoder it streams only the
 # transformer's, and the small encoder is loaded whole. It runs the step uncompiled and skips no step either (see
@@ -198,14 +212,15 @@ TURBO_PINS = {
 # The callback plumbing the preview rides on, reviewed on 2026-11-05 (mflux/callbacks/generation_context.py,
 # callback_registry.py and callback_manager.py read in full). _core.run registers the preview with
 # CallbackRegistry.register before CallbackManager.register_callbacks adds mflux's own callbacks (BatterySaver first,
-# MemorySaver last), so the preview runs first in each hook list; GenerationContext.in_loop calls each in-loop
-# callback with keywords and passes denoised only to one that declares it.
-# On mflux main at 6fd387f (the change came with mflux PR 1029) in_loop first checks ShutdownState: only when a
-# shutdown was requested does it call the interruption callbacks and raise StopImageGenerationException, before any
-# in-loop callback runs. It then records the step and its time_steps for a later stop; the subscriber loop and the
-# denoised opt-in did not move. register_callbacks calls ShutdownState.arm() after the MemorySaver and returns the same
-# object as before. ShutdownState does nothing outside a GracefulShutdown context, and this package's commands open
-# none, so the stop check never fires in them and the preview runs as before.
+# MemorySaver last), so the preview runs first in each hook list; GenerationContext.in_loop calls each in-loop callback
+# with keywords and passes denoised only to one that declares it. From 6fd387f on (mflux PR 1029), 0.25.0 included,
+# in_loop first checks ShutdownState: only when a shutdown was requested does it call the interruption callbacks and
+# raise StopImageGenerationException, before any in-loop callback runs. It then records the step and its time_steps for
+# a later stop; the subscriber loop and the denoised opt-in did not move. register_callbacks calls ShutdownState.arm()
+# after the MemorySaver and returns the same object as before. This package's commands run inside a GracefulShutdown
+# context (_core.graceful_stop), so a SIGTERM after that call stops a run at the end of the current step or of the next
+# one. A step at which in_loop raises gives no preview, and a preview already written stays; tests/test_graceful_stop.py
+# checks both.
 CALLBACK_PINS = {
     "GenerationContext.in_loop": (
         GenerationContext.in_loop,
@@ -299,6 +314,27 @@ PATH_RESOLUTION_EXECUTE_DIGESTS = {
     RELEASED_0_25: "c7fd6091bc7ea323",
 }
 
+# How --quantize reads its value in both parsers, as (the name of the action's type, its choices sorted or None,
+# QUANTIZE_CHOICES sorted, the digest of the type's own def or None where it has none, as int). mflux adds the action in
+# one helper the two parsers share. From mflux PR 1039 on, the type is quantize_value: it reads the words itself and
+# checks a number against QUANTIZE_CHOICES, so the action has no choices of its own. 6fd387f has the same quantize_value
+# and QUANTIZE_CHOICES as 0.25.0. 17b47e9 and e62f996 have no value here or in the next table: neither part was read in
+# those commits.
+QUANTIZE_ACTIONS = {
+    RELEASED_0_24: ("int", (3, 4, 5, 6, 8), (3, 4, 5, 6, 8), None),
+    MAIN_6FD387F: ("quantize_value", None, (3, 4, 5, 6, 8), "dfc8b656fece0e0a"),
+    RELEASED_0_25: ("quantize_value", None, (3, 4, 5, 6, 8), "dfc8b656fece0e0a"),
+}
+PREQUANTIZED_RESOLUTION = "mflux.models.common.resolution.prequantized_resolution"
+# PrequantizedResolution._resolve, which load() asks for the repo to read the weights from. None: that mflux has no such
+# class, and load() reads the model's own repo or the --model path. The digest reads this one method. The repo names,
+# levels and memory sizes it takes from other code do not move it.
+PREQUANTIZED_RESOLVE_DIGESTS = {
+    RELEASED_0_24: None,
+    MAIN_6FD387F: "0f3a283030eb3819",
+    RELEASED_0_25: "0f3a283030eb3819",
+}
+
 # Every option string and dest of the Z-Image parser, sorted. build_parser's digest sees only the helper calls it
 # makes; an option added inside a shared helper (add_image_generator_arguments and the like) shows up only here.
 OPTION_STRINGS = (
@@ -327,8 +363,8 @@ OPTIONS = {
     RELEASED_0_25: (OPTION_STRINGS, DESTS),
 }
 # The Z-Image Turbo parser has the same option strings and dests in 0.24.0 (its image helpers take other arguments,
-# which its build_parser digest pins). On mflux main it has --small-text-encoder and --no-small-text-encoder on top,
-# both with the dest small_text_encoder.
+# which its build_parser digest pins). From 17b47e9 on, 0.25.0 included, it has --small-text-encoder and
+# --no-small-text-encoder on top, both with the dest small_text_encoder.
 TURBO_OPTION_STRINGS_17B47E9 = (
     "--auto-seeds", "--bake-lora", "--base-model", "--battery-percentage-stop-limit", "--compute-precision",
     "--config-from-conf", "--config-from-metadata", "--float32", "--guidance", "--height", "--help", "--image",
@@ -348,8 +384,8 @@ TURBO_DESTS_17B47E9 = (
     "seed", "small_text_encoder", "steps", "stepwise_image_output_dir", "vae_full_precision", "vae_tile_size",
     "vae_tiling", "verbose", "width",
 )  # fmt: skip
-# On mflux main at e62f996 (the change came with mflux PR 1021) it also has --ssd-stream and --no-ssd-stream, both
-# with the dest ssd_stream.
+# From e62f996 on (mflux PR 1021), 0.25.0 included, it also has --ssd-stream and --no-ssd-stream, both with the dest
+# ssd_stream.
 TURBO_OPTION_STRINGS_E62F996 = (
     "--auto-seeds", "--bake-lora", "--base-model", "--battery-percentage-stop-limit", "--compute-precision",
     "--config-from-conf", "--config-from-metadata", "--float32", "--guidance", "--height", "--help", "--image",
@@ -438,6 +474,30 @@ def parser_options(module: Any = z_image_generate) -> tuple[tuple[str, ...], tup
 
 def prediction_step_digests() -> tuple[str, str]:
     return ast_fingerprint(ZImage._predict), ast_fingerprint(AppleSiliconUtil.is_m1_or_m2)
+
+
+def quantize_action(module: Any = z_image_generate) -> object:
+    """How --quantize reads its value, as QUANTIZE_ACTIONS records it. An action of any other shape gives a value no
+    label holds, not an error, so the pin's own message says what to review."""
+    found = [
+        (
+            getattr(action.type, "__name__", type(action.type).__name__),
+            None if action.choices is None else tuple(sorted(action.choices, key=str)),
+            tuple(sorted(defaults.QUANTIZE_CHOICES, key=str)),
+            ast_fingerprint(action.type)
+            if inspect.isfunction(action.type) and action.type.__name__ != "<lambda>"
+            else None,
+        )
+        for action in module.build_parser()._actions
+        if action.dest == "quantize"
+    ]
+    return found[0] if len(found) == 1 else found
+
+
+def prequantized_resolve_digest() -> str | None:
+    if importlib.util.find_spec(PREQUANTIZED_RESOLUTION) is None:
+        return None
+    return ast_fingerprint(importlib.import_module(PREQUANTIZED_RESOLUTION).PrequantizedResolution._resolve)
 
 
 def path_resolution_rules() -> list[tuple[int, str, str, str]]:
@@ -702,6 +762,67 @@ def test_mflux_turbo_parser_options_are_reviewed_ones() -> None:
     )
 
 
+@pytest.mark.parametrize("module", [z_image_generate, z_image_turbo_generate], ids=["base", "turbo"])
+def test_mflux_quantize_action_is_a_reviewed_one(module: Any) -> None:
+    """Bug: mflux reads -q another way (another converter, a level added to QUANTIZE_CHOICES, a word added to
+    quantize_value) under the same option name; no other pin moves, and the plugin hands load() a value nobody checked
+    here."""
+    actual = quantize_action(module)
+    assert reviewed_sources(QUANTIZE_ACTIONS, actual), (
+        f"{module.__name__}'s --quantize changed: review _core.run, which leaves -q to load(), and the -q values named "
+        f"in docs/details.md; {REVIEW_FIRST} {actual}"
+    )
+
+
+def quantize_value(value: str) -> int:
+    """Not mflux's -q converter, only a function with its name."""
+    return int(value)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        [],
+        [{"type": None}],
+        [{"type": functools.partial(int, base=10)}],
+        [{"type": str, "choices": [4, "bf16"]}],
+        [{"type": lambda value: value}],
+        [{"type": quantize_value}],
+    ],
+    ids=[
+        "option-gone",
+        "no-converter",
+        "converter-without-a-name",
+        "choices-of-two-types",
+        "converter-a-lambda",
+        "another-function-of-the-same-name",
+    ],
+)
+def test_a_quantize_action_of_another_shape_fails_with_the_review_message(
+    monkeypatch: pytest.MonkeyPatch, options: list[dict[str, Any]]
+) -> None:
+    """Bug: quantize_action crashes on an action it does not expect (no option at all, a type without a name or a
+    def, choices that do not sort), so the pin and both whole-set checks end in an error that does not say what to
+    review; or it reads the digest of another function than the action's own, so a new -q converter passes."""
+    parser = argparse.ArgumentParser()
+    for option in options:
+        parser.add_argument("-q", "--quantize", **option)
+    monkeypatch.setattr(z_image_generate, "build_parser", lambda: parser)
+    with pytest.raises(AssertionError, match="--quantize changed: review"):
+        test_mflux_quantize_action_is_a_reviewed_one(z_image_generate)
+
+
+def test_mflux_prequantized_resolution_is_a_reviewed_one() -> None:
+    """Bug: mflux changes how it decides between the original repo and a copy when no --model is given (another rule for
+    -q, a new exception), and load() reads weights nobody checked against the decoder the plugin picked before it. The
+    digest sees only this method's own code, not a repo name, a level or a memory size that changes elsewhere."""
+    actual = prequantized_resolve_digest()
+    assert reviewed_sources(PREQUANTIZED_RESOLVE_DIGESTS, actual), (
+        f"PrequantizedResolution._resolve changed: review _core.preview_variant, which picks the decoder from the "
+        f"model config before load() picks the weights; {REVIEW_FIRST} {actual}"
+    )
+
+
 @pytest.mark.parametrize("command", sorted(POST_LOAD))
 def test_the_post_load_flow_each_adapter_mirrors_is_a_reviewed_one(command: str) -> None:
     """Bug: mflux changes what its command does after load() (another callback, a different save call, a new except
@@ -795,6 +916,9 @@ def pinned_parts() -> dict[str, tuple[Mapping[str, object], object]]:
         "path resolution rules": (PATH_RESOLUTION_RULES, path_resolution_rules()),
         "PathResolution._check": (PATH_RESOLUTION_CHECK_DIGESTS, ast_fingerprint(PathResolution._check)),
         "PathResolution._execute": (PATH_RESOLUTION_EXECUTE_DIGESTS, ast_fingerprint(PathResolution._execute)),
+        "quantize": (QUANTIZE_ACTIONS, quantize_action()),
+        "turbo quantize": (QUANTIZE_ACTIONS, quantize_action(z_image_turbo_generate)),
+        "PrequantizedResolution._resolve": (PREQUANTIZED_RESOLVE_DIGESTS, prequantized_resolve_digest()),
         **{
             f"post-load {command}": (digests, statements_fingerprint_from(main, first_statement))
             for command, (main, first_statement, digests) in POST_LOAD.items()

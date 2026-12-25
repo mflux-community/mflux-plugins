@@ -47,7 +47,8 @@ Run the tests, ruff, ty and the checker before you call a change done.
 ```text
 src/mflux/extras/taef/
   __init__.py       # __version__ only
-  _core.py          # Adapter, run(): the flow every command shares, the preview options and path rules
+  _core.py          # Adapter, run(): the flow every command shares, the preview options and path rules; graceful_stop,
+                    # the decorator on each main()
   z_image_turbo.py  # the Z-Image Turbo command: parser, the copied pre-load statements, ADAPTER, main()
   z_image.py        # the Z-Image command: parser, the copied pre-load step, ADAPTER, main()
 scripts/
@@ -100,10 +101,10 @@ use and a failure should cost seconds, not a model load. Any exception there pri
 `every=`, `save_to=` (a `Path`), `numbered_frames=` and `on_error="disable"`, and never `flux=`.
 
 After that `run` calls mflux's `load()`, registers the preview callback first and mflux's callbacks after it
-(MemorySaver last), and for each seed assigns `preview.save_to` a new `Path`, prints the start line, calls mflux's
-`generate()` and saves the image the way mflux does. Ctrl-C and prompt-file errors print and exit 0. Any other failure
-after load prints the traceback and exits 1. The plugin writes nothing to `generation_parameters` and calls no
-`mx.set_*` or `mx.metal` function.
+(MemorySaver last), and for each seed reads the prompt, assigns `preview.save_to` a new `Path`, prints the start line,
+calls mflux's `generate()` and saves the image the way mflux does. Ctrl-C and prompt-file errors print and exit 0. Any
+other failure after load prints the traceback and exits 1. The plugin writes nothing to `generation_parameters` and
+calls no `mx.set_*` or `mx.metal` function.
 
 An adapter names mflux's `validate`, `load`, `generate` and `latent_creator` for one command, its own and the plain
 command's names, and optionally `after_checks`. A new command is a new adapter module plus a row in `tests/conftest.py`.
@@ -148,7 +149,13 @@ the adapter copies from `main()`. Once for both commands it pins `ZImage.generat
 `GenerationContext.in_loop`, `CallbackRegistry.register` and `CallbackManager.register_callbacks`. It also pins
 mflux's path-resolution rules (`PathResolution.RULES`) and the two functions that act on them (`PathResolution._check`
 and `_execute`), and an offline test checks that the unknown-model refusal and mflux's path resolution agree on which
-names are unresolvable. The digests ignore formatting, comments and docstrings, and the `build_parser()` pins also
+names are unresolvable. Two more pins cover what `-q` takes and which weights `load()` reads: `QUANTIZE_ACTIONS` and
+`PREQUANTIZED_RESOLVE_DIGESTS`. `QUANTIZE_ACTIONS` holds the type and choices of the `--quantize` action of both
+parsers, the levels mflux accepts (`QUANTIZE_CHOICES`) and a digest of the function that reads them (`quantize_value`;
+`None` for an mflux without it, as 0.24.0 is). `PREQUANTIZED_RESOLVE_DIGESTS` holds a digest of
+`PrequantizedResolution._resolve` (`None` for an mflux that has no such class). That digest reads `_resolve` alone, so a
+repo name, a memory size or the list of published levels, which the method takes from other code, can change without
+failing the test. The digests ignore formatting, comments and docstrings, and the `build_parser()` pins also
 ignore plain help strings (the text of `help`, `help_text`, `description` and `epilog`), so rewording a plain help
 string does not fail the test; a help text built with an f-string still does. Each pinned value is recorded under a
 label that names the mflux source it was reviewed against, with the versions that source reports
@@ -173,6 +180,10 @@ When an mflux update turns it red:
    (`mflux main <commit>, unreleased, reviewed <date>`), with the versions that source reports. Make the new label
    the last entry of `REPORTED_VERSIONS`. A release keeps its label while the package supports it. Never record a
    value without step 1.
+
+At every mflux update in `uv.lock`, a green one too, check that mflux still has the module
+`mflux.cli.graceful_shutdown` and the mark `_graceful_shutdown_wrapped`. `tests/test_graceful_stop.py` reads both, and
+if mflux moves one and renames the other in the same release, its SIGTERM test is skipped instead of failing.
 
 ## Tests
 
