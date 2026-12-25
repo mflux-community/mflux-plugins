@@ -6,8 +6,12 @@ update: read mflux's diff of the command's file (src/mflux/models/z_image/cli/z_
 src/mflux/models/qwen/cli/qwen_image_generate.py), bring z_image.py or qwen_image.py (and _core.run, if the flow after
 load() changed) in line with it, then add the values the failure messages print under a new label."""
 
+import argparse
 import ast
+import functools
+import importlib
 import importlib.metadata
+import importlib.util
 import inspect
 import json
 import sys
@@ -20,8 +24,9 @@ from typing import Any
 import pytest
 from _fakes import FakeZImage
 from _fingerprint import ast_fingerprint, function_body_dumps, parser_fingerprint, statements_fingerprint_from
+from mflux.cli.defaults import defaults
 from mflux.cli.parser.parsers import CommandLineParser
-from mflux.models.common.config.model_config import ModelConfig
+from mflux.models.common.config.model_config import AVAILABLE_MODELS, ModelConfig
 from mflux.models.common.resolution.path_resolution import PathResolution
 from mflux.models.qwen.cli import qwen_image_generate
 from mflux.models.qwen.cli.qwen_image_generate import QwenImageCommand
@@ -30,6 +35,7 @@ from mflux.models.z_image.cli import z_image_generate
 from mflux.models.z_image.cli.z_image_generate import ZImageCommand
 from mflux.models.z_image.variants.z_image import ZImage
 from mflux.utils.generated_image import GeneratedImage
+from mlx_teacache import match_variant
 
 import mflux
 from mflux.extras.teacache import _core, qwen_image, z_image
@@ -63,26 +69,35 @@ MAIN_17B47E9 = "mflux main 17b47e9, unreleased, reviewed 2026-11-08"
 # tested the recorded guidance for truth, now for None). On Z-Image that changes no image or warning: an unset
 # guidance already reaches Config as 0.0. None of them moves a pinned part.
 MAIN_E62F996 = "mflux main e62f996, unreleased, reviewed 2026-11-26"
-# Reviewed: 6fd387f (2026-12-12). Every pinned part here has its e62f996 value. mflux PR 1029 put the
-# GracefulShutdown.cli_entrypoint decorator on main() of both commands: once their model is loaded, SIGTERM stops a run
-# at the next step boundary. The main() digests read a function's arguments and body, not its decorators, so they did
-# not move. This package's commands do not carry the decorator, so SIGTERM ends them at once, as on 0.24.0. With mflux
-# PR 1039, -q also takes 16, bf16, none, off and 0, and a run without -q may load a pre-quantized copy chosen by the
-# Mac's memory. Both reach this package's commands, through mflux's parser and load(). No pin reads them: OPTIONS and
-# QWEN_OPTIONS hold option names, not the values an option takes, and the model class load() builds picks the weights.
+# Reviewed: 6fd387f (2026-12-12). Every part pinned under e62f996 has the same value here. mflux PR 1029 put the
+# GracefulShutdown.cli_entrypoint decorator on main() of both commands: once mflux's callbacks are registered, SIGTERM
+# stops a run at the end of the current step or of the next one. The main() digests read a function's arguments and
+# body, not its decorators, so they did not move. This package's commands carry it too, through _core.graceful_stop;
+# tests/test_graceful_stop.py compares the two. With mflux PR 1039, -q also takes 16, bf16, none, off and 0, and a run
+# without -q may load a pre-quantized copy chosen by the Mac's memory. Both reach this package's commands, through
+# mflux's parser and load().
+# OPTIONS and QWEN_OPTIONS hold option names, not the values an option takes, so QUANTIZE_ACTIONS pins how -q reads its
+# value, and PREQUANTIZED_RESOLVE_DIGESTS pins the method that picks the weights.
 # mflux PR 1001 dropped the all-True attention masks from the Z-Image transformer's forward, which no pin reads;
 # mlx-teacache 0.18.1 still builds them in its copy of that forward, and an all-True mask hides nothing.
 MAIN_6FD387F = "mflux main 6fd387f, unreleased, reviewed 2026-12-12"
 # Reviewed: PyPI 0.25.0 (tag v.0.25.0, commit eeb5c9f), on 2026-12-24 on CPython 3.13. Every pinned part here has its
 # 6fd387f value. This is the first release whose ZImage.generate_image passes compile_predict to _predict, and the first
-# with the SIGTERM stop and the pre-quantized loading described above. What it gives this package's commands that no pin
-# reads: by default, and not with --float32, Z-Image attention normalizes the queries and keys and applies RoPE to them
-# in one Metal kernel (mflux PR 1009). Before the Z-Image text encoder runs, the prompt's padding tokens are cut; the
-# encoder's last layer, whose output was never used, is skipped; and model.prompt_cache keeps the prompt embeddings, so
-# the next seed with the same prompt does not encode it again (mflux PR 1042). The XMP metadata of a saved image now
-# escapes the LoRA names and the model name too, not only the prompt (mflux PRs 990 and 994). Since 6fd387f, the
-# --config-from-conf replay reads two more keys, auto_size and snapback, which no Z-Image or Qwen-Image text-to-image
-# run records.
+# with the SIGTERM stop, which this package's commands have too, and with the pre-quantized loading.
+# What that loading changes when --model names no other weights: from mflux 0.25.0, a run without -q loads a
+# pre-quantized copy chosen by the Mac's memory (from 64 GB up the bf16 copy, which is not quantized), where 0.24.0
+# loaded unquantized weights; -q N loads the published copy of that level, where 0.24.0 quantized the original weights
+# at load. mflux still reads the original weights when --model names their repo; with -q none (or off, or 0); when -C
+# replays an image made from them; when it bakes in a LoRA before quantizing; and when the Hugging Face cache holds all
+# of the original weights but not the copy. TeaCache's thresholds were measured on weights quantized at load from the
+# original repo (Z-Image 8-bit, Qwen-Image-2512 4-bit), not on these copies and not on unquantized weights.
+# What else 0.25.0 gives this package's commands that no pin reads: by default, and not with --float32, Z-Image
+# attention normalizes the queries and keys and applies RoPE to them in one Metal kernel (mflux PR 1009). Before the
+# Z-Image text encoder runs, the prompt's padding tokens are cut; the encoder's last layer, whose output was never used,
+# is skipped; and model.prompt_cache keeps the prompt embeddings, so the next seed with the same prompt does not encode
+# it again (mflux PR 1042). The XMP metadata of a saved image now escapes the LoRA names and the model name too, not
+# only the prompt (mflux PRs 990 and 994). Since 6fd387f, the --config-from-conf replay reads two more keys, auto_size
+# and snapback, which no Z-Image or Qwen-Image text-to-image run records.
 RELEASED_0_25 = "mflux v.0.25.0 released"
 # The versions each reviewed source reports, in review order: the newest label is the last entry.
 REPORTED_VERSIONS = {
@@ -365,6 +380,28 @@ PATH_RESOLUTION_EXECUTE_DIGESTS = {
     RELEASED_0_25: "c7fd6091bc7ea323",
 }
 
+# How --quantize reads its value in both parsers, as (the name of the action's type, its choices sorted or None,
+# QUANTIZE_CHOICES sorted, the digest of the type's own def or None where it has none, as int). mflux adds the action in
+# one helper the two parsers share. From mflux PR 1039 on, the type is quantize_value: it reads the words itself and
+# checks a number against QUANTIZE_CHOICES, so the action has no choices of its own. 6fd387f has the same quantize_value
+# and QUANTIZE_CHOICES as 0.25.0. 17b47e9 and e62f996 have no value here or in the next table: neither part was read in
+# those commits.
+QUANTIZE_ACTIONS = {
+    RELEASED_0_24: ("int", (3, 4, 5, 6, 8), (3, 4, 5, 6, 8), None),
+    MAIN_6FD387F: ("quantize_value", None, (3, 4, 5, 6, 8), "dfc8b656fece0e0a"),
+    RELEASED_0_25: ("quantize_value", None, (3, 4, 5, 6, 8), "dfc8b656fece0e0a"),
+}
+PREQUANTIZED_RESOLUTION = "mflux.models.common.resolution.prequantized_resolution"
+# PrequantizedResolution._resolve, which load() asks for the repo to read the weights from. None: that mflux has no such
+# class, and load() reads the model's own repo or the --model path. The digest reads this one method. The repo names,
+# levels and memory sizes it takes from other code do not move it;
+# test_every_copy_mflux_can_load_is_a_calibrated_copy checks the names.
+PREQUANTIZED_RESOLVE_DIGESTS = {
+    RELEASED_0_24: None,
+    MAIN_6FD387F: "0f3a283030eb3819",
+    RELEASED_0_25: "0f3a283030eb3819",
+}
+
 REVIEW_FIRST = (
     "review the mflux change first (AGENTS.md, 'When the drift test fails'), then record this value under a label "
     "naming the mflux source you reviewed:"
@@ -388,6 +425,30 @@ def parser_options(module: Any = z_image_generate) -> tuple[tuple[str, ...], tup
     strings = tuple(sorted(option for action in parser._actions for option in action.option_strings))
     dests = tuple(sorted({action.dest for action in parser._actions}))
     return strings, dests
+
+
+def quantize_action(module: Any = z_image_generate) -> object:
+    """How --quantize reads its value, as QUANTIZE_ACTIONS records it. An action of any other shape gives a value no
+    label holds, not an error, so the pin's own message says what to review."""
+    found = [
+        (
+            getattr(action.type, "__name__", type(action.type).__name__),
+            None if action.choices is None else tuple(sorted(action.choices, key=str)),
+            tuple(sorted(defaults.QUANTIZE_CHOICES, key=str)),
+            ast_fingerprint(action.type)
+            if inspect.isfunction(action.type) and action.type.__name__ != "<lambda>"
+            else None,
+        )
+        for action in module.build_parser()._actions
+        if action.dest == "quantize"
+    ]
+    return found[0] if len(found) == 1 else found
+
+
+def prequantized_resolve_digest() -> str | None:
+    if importlib.util.find_spec(PREQUANTIZED_RESOLUTION) is None:
+        return None
+    return ast_fingerprint(importlib.import_module(PREQUANTIZED_RESOLUTION).PrequantizedResolution._resolve)
 
 
 def path_resolution_rules() -> list[tuple[int, str, str, str]]:
@@ -606,6 +667,106 @@ def test_mflux_parser_options_are_reviewed_ones() -> None:
     )
 
 
+@pytest.mark.parametrize("module", [z_image_generate, qwen_image_generate], ids=["z-image", "qwen"])
+def test_mflux_quantize_action_is_a_reviewed_one(module: Any) -> None:
+    """Bug: mflux reads -q another way (another converter, a level added to QUANTIZE_CHOICES, a word added to
+    quantize_value) under the same option name; no other pin moves, and the plugin passes on a value nobody checked
+    TeaCache's settings against."""
+    actual = quantize_action(module)
+    assert reviewed_sources(QUANTIZE_ACTIONS, actual), (
+        f"{module.__name__}'s --quantize changed: review the checkpoint warning (_core._warn_unverified_checkpoint); "
+        f"{REVIEW_FIRST} {actual}"
+    )
+
+
+def quantize_value(value: str) -> int:
+    """Not mflux's -q converter, only a function with its name."""
+    return int(value)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        [],
+        [{"type": None}],
+        [{"type": functools.partial(int, base=10)}],
+        [{"type": str, "choices": [4, "bf16"]}],
+        [{"type": lambda value: value}],
+        [{"type": quantize_value}],
+    ],
+    ids=[
+        "option-gone",
+        "no-converter",
+        "converter-without-a-name",
+        "choices-of-two-types",
+        "converter-a-lambda",
+        "another-function-of-the-same-name",
+    ],
+)
+def test_a_quantize_action_of_another_shape_fails_with_the_review_message(
+    monkeypatch: pytest.MonkeyPatch, options: list[dict[str, Any]]
+) -> None:
+    """Bug: quantize_action crashes on an action it does not expect (no option at all, a type without a name or a
+    def, choices that do not sort), so the pin and both whole-set checks end in an error that does not say what to
+    review; or it reads the digest of another function than the action's own, so a new -q converter passes."""
+    parser = argparse.ArgumentParser()
+    for option in options:
+        parser.add_argument("-q", "--quantize", **option)
+    monkeypatch.setattr(z_image_generate, "build_parser", lambda: parser)
+    with pytest.raises(AssertionError, match="--quantize changed: review"):
+        test_mflux_quantize_action_is_a_reviewed_one(z_image_generate)
+
+
+def test_mflux_prequantized_resolution_is_a_reviewed_one() -> None:
+    """Bug: mflux changes how it decides between the original repo and a copy when no --model is given (another rule for
+    -q, a new exception), and TeaCache runs on other weights than the ones reviewed here. The digest sees only this
+    method's own code, not a repo name, a level or a memory size that changes elsewhere."""
+    actual = prequantized_resolve_digest()
+    assert reviewed_sources(PREQUANTIZED_RESOLVE_DIGESTS, actual), (
+        f"PrequantizedResolution._resolve changed: review calibrated_copies in z_image.py and qwen_image.py; "
+        f"{REVIEW_FIRST} {actual}"
+    )
+
+
+@pytest.mark.skipif(
+    importlib.util.find_spec(PREQUANTIZED_RESOLUTION) is None,
+    reason="this mflux has no PrequantizedResolution (0.24.0 does not), so load() reads the model's own repo",
+)
+@pytest.mark.parametrize("adapter", [z_image.ADAPTER, qwen_image.ADAPTER], ids=lambda adapter: adapter.command)
+def test_every_copy_mflux_can_load_is_a_calibrated_copy(
+    monkeypatch: pytest.MonkeyPatch, adapter: _core.Adapter
+) -> None:
+    """Bug: mflux loads a copy under a name calibrated_copies does not have (another repo stem, a new level), or a row
+    is lost there, so --model with that copy, or a -C replay of its image, gets the checkpoint warning by mistake; or
+    every model is skipped, and the test passes without a comparison."""
+    resolution = importlib.import_module(PREQUANTIZED_RESOLUTION).PrequantizedResolution
+    monkeypatch.setattr(resolution, "_cli_request", None)  # from_cli writes it; this puts it back after the test
+    compared = 0
+    for key in adapter.family_keys:
+        model_config = AVAILABLE_MODELS[key]
+        variant = match_variant(model_config, adapter.pipeline)
+        if variant is None or variant.default_thresh is None:
+            continue  # the command refuses this model (Z-Image Turbo)
+        # -q N and -q bf16, then no -q on a Mac of every memory size. Without the loader's file patterns, resolve does
+        # not look into the Hugging Face cache.
+        repos = {
+            resolution.resolve(model_config, None, resolution.from_cli(value))[0]
+            for value in (*defaults.QUANTIZE_CHOICES, resolution.BF16)
+        }
+        for gigabytes in range(1, 1025):
+            monkeypatch.setattr(resolution, "_memory_bytes", lambda size=gigabytes * 2**30: size)
+            repos.add(resolution.resolve(model_config, None, resolution.from_cli(None))[0])
+        copies = repos - {model_config.model_name}
+        assert copies, f"mflux loads no copy of {key}: this test compared nothing"
+        unlisted = sorted(copies - set(adapter.calibrated_copies))
+        assert not unlisted, (
+            f"mflux can load {unlisted} for {key}, missing from {adapter.command}'s calibrated_copies: check each "
+            f"model card's base_model on the Hub before you add one"
+        )
+        compared += 1
+    assert compared, f"every model of {adapter.command} was skipped: this test compared nothing"
+
+
 @pytest.mark.parametrize("command", sorted(POST_LOAD))
 def test_the_post_load_flow_each_adapter_mirrors_is_a_reviewed_one(command: str) -> None:
     """Bug: mflux changes what its command does after load() (another callback, a different save call, a new except
@@ -717,6 +878,9 @@ def pinned_parts() -> dict[str, tuple[Mapping[str, object], object]]:
         "path resolution rules": (PATH_RESOLUTION_RULES, path_resolution_rules()),
         "PathResolution._check": (PATH_RESOLUTION_CHECK_DIGESTS, ast_fingerprint(PathResolution._check)),
         "PathResolution._execute": (PATH_RESOLUTION_EXECUTE_DIGESTS, ast_fingerprint(PathResolution._execute)),
+        "quantize": (QUANTIZE_ACTIONS, quantize_action()),
+        "qwen quantize": (QUANTIZE_ACTIONS, quantize_action(qwen_image_generate)),
+        "PrequantizedResolution._resolve": (PREQUANTIZED_RESOLVE_DIGESTS, prequantized_resolve_digest()),
         **{
             f"post-load {command}": (digests, statements_fingerprint_from(main, first_statement))
             for command, (main, first_statement, digests) in POST_LOAD.items()
