@@ -44,7 +44,7 @@ Run the tests, ruff and ty before you call a change done.
 ```text
 src/mflux/extras/teacache/
   __init__.py   # __version__ only
-  _core.py      # Adapter, run(): the flow every command shares
+  _core.py      # Adapter, run(): the flow every command shares; graceful_stop, the decorator on each main()
   z_image.py    # the Z-Image command: parser, the copied pre-load step, ADAPTER, main()
   qwen_image.py # the Qwen-Image command: parser, validate() wrapper (refuses the original checkpoint), ADAPTER, main()
 tests/
@@ -82,11 +82,11 @@ optional hooks its command needs:
 - `after_checks(args, model_config)`;
 - `active_steps(args, model_config)`, which defaults to mflux's own `Config.init_time_step`;
 - `calibrated_copies`, repo ids that hold the calibrated checkpoint's model at other precisions (8-bit and lower, or
-  bf16; each model card declares it as `base_model`). They don't get the checkpoint warning, although the
-  coefficients were measured on one build only: Z-Image at 8-bit, Qwen-Image-2512 at 4-bit applied at run time (`-q 4`).
-  For Qwen-Image, a pre-quantized copy is therefore unmeasured against the runtime `-q` the coefficients came from,
-  and so is any `-q` other than 4. The check ignores case, as the Hub and mlx-teacache do. Check
-  the model card on the Hub before you add one, and never add a Turbo repo (`tests/test_refusals.py` checks that).
+  bf16; each model card declares it as `base_model`). They don't get the checkpoint warning, although both models were
+  measured only on the original repo's weights, quantized at load: Z-Image to 8-bit (`-q 8`), Qwen-Image-2512 to 4-bit
+  (`-q 4`). Every copy and every other `-q` level is unmeasured. The check ignores case, as the Hub and mlx-teacache
+  do. Check the model card on the Hub before you add one, and never add a Turbo repo (`tests/test_refusals.py` checks
+  that).
 
 The Z-Image adapter's one hook (`warn_before_load`) calls mflux's tiling warning, then
 `warn_ineffective_options`, which copies a block of statements from mflux's `main()`, because mflux has no
@@ -110,9 +110,17 @@ docstrings, and the `build_parser()` pins also ignore plain help strings (the te
 `description` and `epilog`), so rewording a plain help string does not fail the test; a help text built with an
 f-string still does. It also pins the parser's option strings and dests, the part of `main()` after `load()` (one row
 per adapter) and the step signatures, and it checks that the copied block still matches `main()`. It also pins mflux's
-path-resolution rules (`PATH_RESOLUTION_RULES`). Two functions are copied from mflux, not imported: `_is_hf_format`
-(from `PathResolution`) and `_option_was_provided` (from `CommandLineParser`). Both are listed in `NOTICE`, and drift
-tests check that each copy still equals mflux's.
+path-resolution rules (`PATH_RESOLUTION_RULES`). Two more pins cover what `-q` takes and which weights `load()` reads:
+`QUANTIZE_ACTIONS` and `PREQUANTIZED_RESOLVE_DIGESTS`. `QUANTIZE_ACTIONS` holds the type and choices of the
+`--quantize` action of both parsers, the levels mflux accepts (`QUANTIZE_CHOICES`) and a digest of the function that
+reads them (`quantize_value`; `None` for an mflux without it, as 0.24.0 is). `PREQUANTIZED_RESOLVE_DIGESTS` holds a
+digest of `PrequantizedResolution._resolve` (`None` for an mflux that has no such class). That digest reads `_resolve`
+alone, so a repo name, a memory size or the list of published levels, which the method takes from other code, can
+change without failing it. For the names, `test_every_copy_mflux_can_load_is_a_calibrated_copy` asks mflux which repo it
+loads for each `-q` value, and for no `-q` at 1 to 1024 GB of memory, and fails on a copy that `calibrated_copies`
+lacks. It is skipped on an mflux without `PrequantizedResolution`, as 0.24.0 is.
+Two functions are copied from mflux, not imported: `_is_hf_format` (from `PathResolution`) and `_option_was_provided`
+(from `CommandLineParser`). Both are listed in `NOTICE`, and drift tests check that each copy still equals mflux's.
 Each pinned value is recorded under a label that names the mflux source it was reviewed against (a release or a `main`
 commit). Each label also lists the versions that source reports (`REPORTED_VERSIONS`). A value no label holds fails.
 So does a mix of values from different labels, and so does an installed mflux whose version the matched label does not
@@ -142,6 +150,10 @@ When an mflux update turns it red:
    (`mflux main <commit>, unreleased, reviewed <date>`), with the versions that source reports. Make the new label
    the last entry of `REPORTED_VERSIONS`. A release keeps its label while the package supports it. Never record a
    value without step 1.
+
+At every mflux update in `uv.lock`, a green one too, check that mflux still has the module
+`mflux.cli.graceful_shutdown` and the mark `_graceful_shutdown_wrapped`. `tests/test_graceful_stop.py` reads both, and
+if mflux moves one and renames the other in the same release, its SIGTERM test is skipped instead of failing.
 
 ## Tests
 

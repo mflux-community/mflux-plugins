@@ -10,7 +10,7 @@ from mflux.models.z_image.cli import z_image_generate
 from mflux.models.z_image.cli.z_image_generate import CONDITIONAL_OPTIONS, ZImageCommand
 from mflux.models.z_image.variants.z_image import ZImage
 
-from ._core import Adapter, _option_was_provided, add_teacache_arguments, run
+from ._core import Adapter, _option_was_provided, add_teacache_arguments, graceful_stop, run
 
 __all__ = [
     "ADAPTER",
@@ -96,5 +96,6 @@ ADAPTER = Adapter(
 )
 
 
+@graceful_stop
 def main() -> None:
     run(ADAPTER)

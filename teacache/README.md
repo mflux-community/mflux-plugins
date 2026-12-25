@@ -14,6 +14,8 @@ uv tool install mflux --with-executables-from mflux-teacache
 mflux-generate-z-image-teacache --prompt "a lighthouse on a cliff at dusk" --width 512 --height 512 --steps 50 --guidance 4.0 --seed 42 -q 8
 ```
 
+On mflux 0.25.0, add `--model Tongyi-MAI/Z-Image` to run the weights TeaCache was tuned on.
+
 Each command takes every option of the [mflux](https://github.com/mflux-community/mflux) command it mirrors (`mflux-generate-z-image` and `mflux-generate-qwen`) and runs mflux's own loading and generation steps, with TeaCache step skipping from [mlx-teacache](https://github.com/IonDen/mlx-teacache) turned on in between.
 
 mflux-teacache lives in the `teacache/` folder of
@@ -50,7 +52,10 @@ This section shows the Z-Image command; most of it applies to both commands. Qwe
 mflux-generate-z-image-teacache --prompt "a lighthouse on a cliff at dusk" --width 512 --height 512 --steps 50 --guidance 4.0 --seed 42 -q 8
 ```
 
-The other `mflux-generate-z-image` options work as they do in mflux. Leave out `--guidance` and mflux 0.24 runs Z-Image at guidance 0, with classifier-free guidance off. After each image the command prints a line such as
+On mflux 0.25.0, add `--model Tongyi-MAI/Z-Image` here too, for the weights TeaCache was tuned on.
+
+The other `mflux-generate-z-image` options work as they do in mflux. Leave out `--guidance` and mflux 0.24 and 0.25 run
+Z-Image at guidance 0, with classifier-free guidance off. After each image the command prints a line such as
 `TeaCache: skipped <k> of <n> steps (threshold 0.12)`.
 
 `--teacache-threshold VALUE` replaces the model's calibrated threshold. It must be greater than 0 and at most 1.
@@ -60,9 +65,9 @@ mflux also has a `--step-cache-ratio` flag (alias `--teacache-ratio`), on the Qw
 different feature: a fixed share of steps reused by mflux's own step cache. That step cache is not an option on the
 Z-Image or Qwen-Image commands.
 
-On the Z-Image command, `--compute-precision` is accepted with a warning: in mflux 0.24 the only value is `float16`, and TeaCache's skip
-decisions and image quality have not been measured with it. It changes only mflux's attention and feed-forward math;
-TeaCache's cached results keep the model's own precision.
+On the Z-Image command, `--compute-precision` is accepted with a warning: in mflux 0.24 and 0.25 the only value is
+`float16`, and TeaCache's skip decisions and image quality have not been measured with it. It changes only mflux's
+attention and feed-forward math; TeaCache's cached results keep the model's own precision.
 
 The command checks your request before it loads any weights. When TeaCache can't run it, the command stops with
 exit code 2 and a message that points to the plain mflux command. That happens for:
@@ -84,17 +89,35 @@ exit code 2 and a message that points to the plain mflux command. That happens f
 A checkpoint other than the one TeaCache was tuned on (a finetune, a third-party repo) runs with a warning, because
 the skips may not suit it. The mflux-community copies of `Tongyi-MAI/Z-Image` (`mflux-community/z-image-base-mflux-q3`,
 `-q4`, `-q5`, `-q6`, `-q8` and `-bf16`) are the same model at other precisions (8-bit and lower, or bf16). They run
-without the checkpoint warning. TeaCache's settings were measured only at 8-bit, so on the other precisions its skip
-counts and image quality are unmeasured. The `z-image-turbo-*` copies are Z-Image Turbo, which this command refuses.
+without the checkpoint warning, but TeaCache has not been measured on them. The `z-image-turbo-*` copies are Z-Image
+Turbo, which this command refuses.
 
-TeaCache's settings were tuned on one recipe per model. For Z-Image it is `Tongyi-MAI/Z-Image` at 8-bit, 512×512,
-50 steps and guidance 4.0. For Qwen-Image-2512 it is `-q 4`, 768×768, 50 steps and guidance 4.0. Each command's own
-defaults lie outside its recipe: mflux defaults to 1024×1024, and the Qwen command also defaults to 20 steps,
-guidance 3.5 and bfloat16 without `-q`. Other values run, and the command does not warn about them, apart from the
-short step counts above, but how many steps TeaCache skips there, and how close the image stays to a plain mflux run,
-has not been measured. For Z-Image, add `--float32` to run on the float32 stream the settings were fitted on; mflux
-0.24's default is bfloat16. More on what TeaCache was tuned on is on the
+TeaCache's settings were tuned on one recipe per model. For Z-Image it is `Tongyi-MAI/Z-Image` quantized to 8-bit at
+load, 512×512, 50 steps and guidance 4.0. For Qwen-Image-2512 it is `Qwen/Qwen-Image-2512` quantized to 4-bit at load,
+768×768, 50 steps and guidance 4.0. Each command's own defaults lie outside its recipe: mflux defaults to 1024×1024,
+and without `-q` neither command quantizes the original weights at load, as its recipe does. The Qwen command also
+defaults to 20 steps and guidance 3.5. Other values run, and the command does not warn about them, apart from the short
+step counts above, but how many steps TeaCache skips there, and how close the image stays to a plain mflux run, has not
+been measured. For Z-Image, add `--float32` to run on the float32 stream the settings were fitted on; the default in
+mflux 0.24 and 0.25 is bfloat16. More on what TeaCache was tuned on is on the
 [details page](https://github.com/mflux-community/mflux-plugins/blob/main/teacache/docs/details.md).
+
+Which weights a run loads depends on the mflux version. mflux 0.24.0 loads the original weights: `-q N` quantizes them
+at load, and without `-q` they run unquantized. mflux 0.25.0 loads the original weights when:
+
+- `--model` names their repo;
+- you pass `-q none`;
+- a LoRA is baked in before quantizing (the default with `--lora`). Without `-q`, a Mac with 64 GB or more loads the
+  bf16 copy instead, which needs no quantizing;
+- the Hugging Face cache holds the complete original weights and not the copy the run would load;
+- `-C` replays an image that was made from the original weights.
+
+In those cases `-q N` quantizes them at load, and without a level, given or restored by `-C`, they run unquantized.
+Otherwise mflux loads a copy: with `-q N`, the copy of that level; without `-q`, one it picks by the Mac's memory. If
+mflux can't read the memory size, a run without `-q` loads the original weights.
+
+TeaCache has not been measured on unquantized weights either. To quantize the original weights at load on mflux 0.25.0,
+as in the recipes, use `--model Tongyi-MAI/Z-Image -q 8` or `--model Qwen/Qwen-Image-2512 -q 4`.
 
 If something fails after the model has loaded, the command prints the error's traceback and exits with code 1.
 
@@ -104,22 +127,25 @@ If something fails after the model has loaded, the command prints the error's tr
 mflux-generate-qwen-teacache --prompt "a red apple on a wooden table" --width 768 --height 768 --steps 50 --guidance 4.0 --seed 42 -q 4
 ```
 
+On mflux 0.25.0, add `--model Qwen/Qwen-Image-2512` to run the weights TeaCache was tuned on.
+
 `mflux-generate-qwen-teacache` takes every option of `mflux-generate-qwen`, plus `--teacache-threshold`. The same kinds
 of refusal, exit codes and skip line apply. Its default threshold is 0.25.
 
 The command runs Qwen-Image-2512, the model that `--model qwen-image` loads (the default) and that `qwen`,
 `qwen-image-2512` and `qwen-2512` name as well. Before you run it:
 
-- With `-q 4` on a 32 GB Mac, the model load reaches about the GPU memory macOS recommends, or a little above it, and
-  the Mac swaps during the load. Plain `mflux-generate-qwen` peaks the same, and `--low-ram` does not lower that peak.
-  Close other apps first, and run one seed per command, because two seeds in one command use more memory.
+- On mflux 0.24.0, with `-q 4` on a 32 GB Mac, the model load reached about the GPU memory macOS recommends, or a
+  little above it, and the Mac swapped during the load. Plain `mflux-generate-qwen` peaked the same, and `--low-ram`
+  did not lower that peak. Close other apps first, and run one seed per command, because two seeds in one command used
+  more memory.
 - The original Qwen-Image checkpoint (`--model Qwen/Qwen-Image` and the mflux-community copies of it) is refused with
   exit code 2 before any weights load, because TeaCache would apply settings fitted on another model. To run it, use
   mlx-teacache from Python; the code is on the
   [Qwen-Image page](https://github.com/mflux-community/mflux-plugins/blob/main/teacache/docs/qwen-image.md).
-- `Qwen/Qwen-Image-2512` runs without a warning, and so do its mflux-community copies. Any other path or repo runs
-  with one. TeaCache was tuned on `-q 4`. The copies are pre-quantized, so their skip counts and image quality are
-  unmeasured, as they are for any other `-q` value, which also runs without a warning.
+- `Qwen/Qwen-Image-2512` runs without the checkpoint warning at any `-q` value, and so do its mflux-community copies.
+  Any other path or repo runs with it.
+  [Usage](https://github.com/mflux-community/mflux-plugins/tree/main/teacache#usage) says which weights a run loads.
 
 The real-weights checks, the memory notes and the notes on checkpoints are on the
 [Qwen-Image page](https://github.com/mflux-community/mflux-plugins/blob/main/teacache/docs/qwen-image.md).
@@ -144,8 +170,8 @@ the skipped and active steps, and the versions involved. Replaying a TeaCache im
 the plain run, without TeaCache. Replaying it with this command uses the model's default threshold unless you pass
 `--teacache-threshold` again, because the `teacache_*` keys are not read back. On Qwen-Image with mflux 0.24.0, `-C`
 replays at guidance 3.5 whatever the original run used, so a run with another guidance does not replay exactly.
-mflux fixed this on its main branch ([mflux PR 952](https://github.com/mflux-community/mflux/pull/952)); no release
-carries the fix yet. The full key list is on the
+mflux 0.25.0 fixes this ([mflux PR 952](https://github.com/mflux-community/mflux/pull/952)) for images made on
+0.25.0. The full key list is on the
 [details page](https://github.com/mflux-community/mflux-plugins/blob/main/teacache/docs/details.md).
 
 For measured speedups, see the
@@ -158,24 +184,23 @@ for Qwen-Image-2512 yet.
 - Python 3.11 or newer, on Apple Silicon.
 - mflux 0.24 or newer, with no upper limit. 0.24 is the first mflux that imports with Pillow 13, which a fresh
   install picks. On Python 3.10 the installer keeps version 0.1.2 of this package. On mflux 0.23, installing or
-  upgrading to this release also upgrades mflux to 0.24; to stay on 0.1.2, pin `mflux-teacache==0.1.2`.
-- mlx-teacache 0.18.1 or newer. Older mlx-teacache versions stop every Z-Image run with a `TypeError` on an mflux that
-  carries [mflux PR 1021](https://github.com/mflux-community/mflux/pull/1021), which is on mflux's main branch after
-  0.24.0 and in no release as of 2026-11-26. Through this package's command that is a traceback and exit code 1, with
-  no image, after the weights load. What protects you is mlx-teacache 0.18.1 or newer: an environment that upgrades
-  mflux to a release with that change and keeps an older mlx-teacache fails every Z-Image run. Run
-  `pip install -U mflux-teacache`, which brings mlx-teacache 0.18.1 or newer with it. The Qwen-Image command is not
-  affected.
+  upgrading to this release also brings the newest mflux, unless you pin an earlier one (0.24.0 or newer). To stay on
+  0.1.2, pin `mflux-teacache==0.1.2`.
+- mlx-teacache 0.18.1 or newer. With an older one, every Z-Image run on mflux 0.25.0 stops after the weights load, with
+  a `TypeError`, exit code 1 and no image, because
+  [mflux PR 1021](https://github.com/mflux-community/mflux/pull/1021) added an argument it does not accept. That happens
+  when you upgrade mflux and keep the old mlx-teacache; `pip install -U mflux-teacache` brings a version that works. The
+  Qwen-Image command is not affected.
 - mlx-teacache's `[mflux]` extra is `mflux>=0.24`, and 0.18.1 lists mflux 0.24.0 as its newest checked release, so on
-  0.24.0 there is no warning. On a newer mflux either command runs and prints a warning that the installed mflux is
-  newer than the checked one, and TeaCache still applies. This holds as long as mflux keeps the command steps this
-  package wraps; a daily test against mflux's main branch catches changes. Under `python -W error`, that warning
-  becomes an error.
+  0.24.0 there is no warning. On a newer mflux, 0.25.0 included, either command runs and prints a warning that the
+  installed mflux is newer than the checked one, and TeaCache still applies. This holds as long as mflux keeps the
+  command steps this package wraps; a daily test against mflux's main branch catches changes. Under `python -W error`,
+  that warning becomes an error.
 
-What was run: the offline tests (fakes and a tiny random transformer, for both models) cover mflux 0.24.0 with
-mlx-teacache 0.18.1, and mflux main at commit e62f996 (2026-11-26) with mlx-teacache 0.18.1. The Qwen-Image runs on real
-weights on mflux 0.24.0 were measured with mlx-teacache 0.14.0 and have not been repeated on a newer mlx-teacache. The
-Z-Image command has only the offline tests.
+What was run: the offline tests (fakes and a tiny random transformer, for both models) cover mflux 0.24.0 and 0.25.0
+with mlx-teacache 0.18.1. No run on real weights has been made on mflux 0.25.0. The Qwen-Image runs on real weights on
+mflux 0.24.0 were measured with mlx-teacache 0.14.0 and have not been repeated on a newer mlx-teacache. The Z-Image
+command has only the offline tests.
 
 mflux's other options pass through unchanged, `--float32` on the Z-Image command included.
 

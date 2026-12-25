@@ -4,6 +4,16 @@ All notable changes to mflux-teacache are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- On mflux 0.25.0, the first SIGTERM lets the run stop at the end of the current step or of the next one
+  ([mflux PR 1029](https://github.com/mflux-community/mflux/pull/1029)). The command prints the step where it stopped
+  if the stop came during the steps. It writes no image for that seed; an image already being decoded or saved is
+  finished. The process still ends by SIGTERM. A SIGTERM before the model is loaded and TeaCache is applied, or a second
+  one, ends the command at once, as every SIGTERM does on mflux 0.24.0.
+
 ## [0.3.1] - 2026-11-26
 
 ### Fixed
