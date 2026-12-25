@@ -307,6 +307,21 @@ def _warn_unmeasured_compute_precision(args: Namespace) -> None:
         warnings.warn(COMPUTE_PRECISION_WARNING.format(value=value), UserWarning, stacklevel=3)
 
 
+def graceful_stop(main: Callable[[], None]) -> Callable[[], None]:
+    """The decorator mflux puts on its own commands' main(): once mflux's callbacks are registered, SIGTERM stops
+    the run at the end of the current step or of the next one. mflux 0.24.0 does not have it; there main is returned
+    unchanged and SIGTERM ends it at once."""
+    try:
+        # The locked mflux, 0.24.0, is the one ty reads, and it does not have the module.
+        from mflux.cli.graceful_shutdown import GracefulShutdown  # ty: ignore[import-not-found]
+    except ModuleNotFoundError as exc:
+        # Only the module itself may be missing. Any other failed import is a broken mflux, and is raised.
+        if exc.name != "mflux.cli.graceful_shutdown":
+            raise
+        return main
+    return GracefulShutdown.cli_entrypoint(main)
+
+
 def run(adapter: Adapter) -> None:
     parser = adapter.build_parser()
     args = parser.parse_args()

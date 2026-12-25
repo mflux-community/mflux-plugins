@@ -9,7 +9,7 @@ from mflux.models.qwen.cli.qwen_image_generate import QwenImageCommand
 from mflux.models.qwen.variants.txt2img.qwen_image import QwenImage
 from mflux.utils.exceptions import ModelConfigError
 
-from ._core import Adapter, add_teacache_arguments, run
+from ._core import Adapter, add_teacache_arguments, graceful_stop, run
 
 __all__ = ["ADAPTER", "DESCRIPTION", "ORIGINAL_REPO", "PIPELINE", "build_parser", "main", "validate"]
 
@@ -79,5 +79,6 @@ ADAPTER = Adapter(
 )
 
 
+@graceful_stop
 def main() -> None:
     run(ADAPTER)

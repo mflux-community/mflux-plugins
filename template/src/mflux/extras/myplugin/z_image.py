@@ -10,7 +10,7 @@ from mflux.models.common.vae.vae_decode_options import VAEDecodeOptions
 from mflux.models.z_image.cli import z_image_generate
 from mflux.models.z_image.cli.z_image_generate import CONDITIONAL_OPTIONS, ZImageCommand
 
-from ._core import Adapter, _option_was_provided, run
+from ._core import Adapter, _option_was_provided, graceful_stop, run
 
 __all__ = [
     "ADAPTER",
@@ -108,5 +108,6 @@ ADAPTER = Adapter(
 )
 
 
+@graceful_stop
 def main() -> None:
     run(ADAPTER)

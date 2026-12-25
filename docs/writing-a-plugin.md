@@ -113,6 +113,14 @@ If something fails after the model has loaded, the command prints the traceback 
 mflux command, then exits with code 1. Ctrl-C during the denoising steps and an unreadable prompt file print a
 message and exit with code 0.
 
+SIGTERM is different. On mflux 0.24.0 it ends the command at once. mflux 0.25.0 has a graceful stop, which starts when
+mflux registers its callbacks (item 7 above). From then on, the first SIGTERM lets the run stop at the end of the
+current step or of the next one, without an image for that seed. The command prints the step where it stopped if the
+stop came during the steps. If SIGTERM arrives while an image is decoded or saved, that image is still saved. If
+another seed follows, its `before_generate` runs, and the run stops before the prompt is read. The process still ends
+by signal 15. A second SIGTERM, or one that arrives before item 7, ends it at once. Put `@graceful_stop` from
+`_core.py` on each command's `main()`; `run()` does not add it.
+
 This is the template's adapter for Z-Image, from `template/src/mflux/extras/myplugin/z_image.py`:
 
 ```python
@@ -126,10 +134,11 @@ ADAPTER = Adapter(
     latent_creator=ZImageCommand.latent_creator,
     apply=apply,
     refuse=refuse,
-    after_checks=warn_ineffective_options,
+    after_checks=warn_before_load,
 )
 
 
+@graceful_stop
 def main() -> None:
     run(ADAPTER)
 ```
@@ -209,8 +218,9 @@ Each model's README in mflux shows how to call its steps from Python. The fulles
 - Never give mflux an upper bound. Users install with `uv tool install mflux --with-executables-from mflux-<name>`,
   and a cap would make the installer pick an older mflux without telling them. The cost: a new mflux release can
   break the plugin. The scheduled `mflux-main` CI job warns you early, and the fix is a plugin release.
-- If you need an upper limit, it comes from the library you wrap. teacache gets its limit from mlx-teacache's
-  `[mflux]` extra, which lists the mflux versions mlx-teacache has checked.
+- If an upper limit is ever needed, it belongs in the library you wrap, not in your plugin. teacache has none:
+  mlx-teacache's `[mflux]` extra also sets only a lower bound, and mlx-teacache warns on an mflux newer than the
+  newest it has checked.
 - Every dependency comes from PyPI: no `[tool.uv.sources]` table, no git or path requirements.
 - `ruff` and `ty` (the type checker) are pinned exactly in the `dev` group, and the `ruff==` pin equals the ruff
   version in `.github/workflows/lint.yml`.
