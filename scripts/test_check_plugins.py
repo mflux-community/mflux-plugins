@@ -83,6 +83,11 @@ def release_workflow(
     )
 
 
+def rerun_workflow(names: str) -> str:
+    """rerun-lost-jobs.yml with names as the value of its workflows: key."""
+    return f"on:\n  workflow_run:\n    workflows: {names}\n    types: [completed]\n    branches: [main]\n"
+
+
 def make_repo(root: Path, folder: str = "demo", *, no_scripts: bool = False, **overrides: str) -> Path:
     """A repository that passes every rule: one plugin folder plus the files the checker reads. A second call
     with another folder adds a second plugin to the same repository."""
@@ -114,6 +119,8 @@ def make_repo(root: Path, folder: str = "demo", *, no_scripts: bool = False, **o
     if no_scripts:
         overrides["scripts"] = ""
     (plugin / "pyproject.toml").write_text(pyproject(folder, **overrides), encoding="utf-8")
+    names = ", ".join(sorted(path.parent.name for path in root.glob("*/pyproject.toml")))
+    (workflows / "rerun-lost-jobs.yml").write_text(rerun_workflow(f"[{names}]"), encoding="utf-8")
     return plugin
 
 
@@ -972,3 +979,126 @@ def test_a_release_workflow_that_never_names_its_folder_as_working_directory_is_
     assert only_problem(tmp_path) == (
         'demo: demo-release.yml must build in this folder: it needs "working-directory: demo"'
     )
+
+
+@pytest.mark.parametrize("folder", ["cache", check_plugins.TEMPLATE_FOLDER])
+@pytest.mark.parametrize(
+    "names",
+    [
+        "[]",
+        "[teacache]",
+        "[cache-release, template-release]",
+        "[teacache]  # cache, template",
+    ],
+    ids=["empty", "longer-name", "release-workflows", "in-a-comment"],
+)
+def test_a_folder_missing_from_the_rerun_workflow_is_refused(tmp_path: Path, folder: str, names: str) -> None:
+    """Bug: a new plugin is not in the workflows: list of rerun-lost-jobs.yml (or only a longer name or a comment there
+    contains its name), so its scheduled jobs that got no runner are never started again."""
+    make_repo(tmp_path, folder)
+    path = tmp_path / ".github" / "workflows" / "rerun-lost-jobs.yml"
+    path.write_text(rerun_workflow(names), encoding="utf-8")
+    assert only_problem(tmp_path) == (
+        f'{folder}: add {folder} to the "workflows:" list in .github/workflows/rerun-lost-jobs.yml, '
+        "so its scheduled jobs that never got a runner are started again"
+    )
+
+
+def test_a_repository_without_the_rerun_workflow_is_refused(tmp_path: Path) -> None:
+    """Bug: rerun-lost-jobs.yml is deleted or renamed, the list check has nothing to read, and passes."""
+    make_repo(tmp_path, "demo")
+    (tmp_path / ".github" / "workflows" / "rerun-lost-jobs.yml").unlink()
+    assert only_problem(tmp_path) == (
+        'demo: add .github/workflows/rerun-lost-jobs.yml with demo in its "workflows:" list, '
+        "so its scheduled jobs that never got a runner are started again"
+    )
+
+
+RERUN_FORM = (
+    'taef: rerun-lost-jobs.yml must name the test workflows on one line, "workflows: [name, name, ...]", with bare '
+    'names (letters, digits, "-"), directly under "workflow_run:" in its "on:" block'
+)
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        '["taef, teacache", template]',
+        "[\"taef\", 'teacache', template]",
+        "\n      - taef\n      - teacache\n      - template",
+        "\n      [taef, teacache, template]",
+        "[\n      taef,\n      teacache,\n      template,\n    ]",
+        "[taef, teacache, template",
+        "[taef, teacache template]",
+        "taef",
+    ],
+    ids=["quoted-comma", "quoted", "block", "next-line", "several-lines", "not-closed", "two-words", "no-list"],
+)
+def test_any_other_form_of_the_rerun_list_is_refused(tmp_path: Path, names: str) -> None:
+    """Bug: a form that the checker can't read exactly is read anyway, so "taef, teacache" in quotes, which names no
+    workflow, counts as two; or it is refused as a missing name, although the name is there."""
+    make_repo(tmp_path, "taef")
+    path = tmp_path / ".github" / "workflows" / "rerun-lost-jobs.yml"
+    path.write_text(rerun_workflow(names), encoding="utf-8")
+    assert only_problem(tmp_path) == RERUN_FORM
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "on:\n  workflow_dispatch:\n    workflows: [taef]\n",
+        "on:\n  workflow_run:\n    types: [completed]\n  workflow_dispatch:\n    workflows: [taef]\n",
+        "on:\n  workflow_run:\n    types:\n      workflows: [taef]\n",
+        "on:\n  workflow_dispatch:\n    workflow_run:\n      workflows: [taef]\n",
+        "on:\n  push:\njobs:\n  workflow_run:\n    workflows: [taef]\n",
+        "on:\n  push:\njobs:\n  on:\n    workflow_run:\n      workflows: [taef]\n",
+        "on:\n  workflow_run:\n    types: [completed]\n    # workflows: [taef]\n",
+    ],
+    ids=["no-workflow_run", "next-trigger", "list-deeper", "run-deeper", "under-jobs", "on-deeper", "commented-out"],
+)
+def test_a_rerun_list_in_the_wrong_place_is_refused(tmp_path: Path, text: str) -> None:
+    """Bug: a list that is not the workflow_run trigger's own is taken for it, so the workflow never starts after a test
+    run and the checker passes."""
+    make_repo(tmp_path, "taef")
+    (tmp_path / ".github" / "workflows" / "rerun-lost-jobs.yml").write_text(text, encoding="utf-8")
+    assert only_problem(tmp_path) == RERUN_FORM
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "          workflows: [taef, teacache, template]\n",
+        "          on:\n            workflow_run:\n              workflows: [taef, teacache, template]\n",
+    ],
+    ids=["the-list", "the-whole-trigger"],
+)
+def test_a_list_in_a_description_does_not_stand_in_for_a_missing_name(tmp_path: Path, description: str) -> None:
+    """Bug: the first "workflows:" text in the file is read, so a manual run's description that shows the list hides that
+    the trigger does not name template."""
+    make_repo(tmp_path, "template")
+    dispatch = f"  workflow_dispatch:\n    inputs:\n      note:\n        description: |\n{description}"
+    path = tmp_path / ".github" / "workflows" / "rerun-lost-jobs.yml"
+    path.write_text(rerun_workflow("[taef, teacache]").replace("on:\n", f"on:\n{dispatch}"), encoding="utf-8")
+    assert only_problem(tmp_path) == (
+        'template: add template to the "workflows:" list in .github/workflows/rerun-lost-jobs.yml, '
+        "so its scheduled jobs that never got a runner are started again"
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "on:\n  workflow_run:\n    workflows: [teacache, demo]  # every plugin\n",
+        "on:  # any\n\n# margin\n  # indented\n  workflow_dispatch:\n  workflow_run:  # tests\n      # deeper\n"
+        + "    types: [completed]\n    branches:\n      - main\n    workflows: [teacache, demo]\n",
+        "on:\n    workflow_run:\n        workflows: [teacache, demo]\n",
+    ],
+    ids=["with-a-comment", "with-other-lines-around-it", "indented-by-four"],
+)
+def test_the_rerun_list_is_found_among_other_lines(tmp_path: Path, text: str) -> None:
+    """Bug: a comment, a blank line, another trigger or another key next to the list, or a wider indentation, makes a
+    correct file fail."""
+    make_repo(tmp_path, "demo")
+    make_repo(tmp_path, "teacache")
+    (tmp_path / ".github" / "workflows" / "rerun-lost-jobs.yml").write_text(text, encoding="utf-8")
+    assert check_plugins.check_repo(tmp_path) == []
