@@ -14,6 +14,11 @@ All notable changes to this plugin are listed here. The format follows
 
 ### Changed
 
+- On mflux 0.25.0, the first SIGTERM after the model has loaded stops the run at the end of the current step or of the
+  next one, with no image for that seed or any later one
+  ([mflux PR 1029](https://github.com/mflux-community/mflux/pull/1029)). An image already being decoded or saved is
+  finished, and previews already written stay. The process still ends by SIGTERM. An earlier SIGTERM, or a second one,
+  ends the command at once, as every SIGTERM does on mflux 0.24.0.
 - The memory page (`docs/memory.md`) gives the preview's measured memory at 1024×1024 for both commands, with the run's
   records in `benchmarks/`.
 
