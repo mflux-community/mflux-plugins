@@ -32,6 +32,16 @@ TEMPLATE_TEXT = re.compile(r"<(?!\s)[^<>]+(?<!\s)>|never publish", re.IGNORECASE
 WORKFLOW_CALL = re.compile(r"^\s*workflow_call:", re.MULTILINE)
 # The value of a "uses:" that names an action in another repository (owner/repo@ref), which is not a folder here.
 REMOTE_ACTION = re.compile(r"^(\s*(?:-\s+)?uses:\s*)[\"']?(?!\.)[^\s\"'#]+[\"']?", re.MULTILINE)
+BLANK_OR_COMMENT_LINE = re.compile(r"^[ \t]*(?:#.*)?\n", re.MULTILINE)
+LINE_END = r"(?: +#.*)? *\n"
+NAMES = r"[A-Za-z0-9-]+(?:, [A-Za-z0-9-]+)*"
+# "workflows: [name, name]" as a key directly under "workflow_run:", itself directly under "on:". Each lookahead takes
+# the indentation of a block's first key. A line with less ends the block, and a key with more is not directly in it.
+RERUN_LIST = re.compile(
+    rf"^on:{LINE_END}(?=( +))(?:\1.*\n)*?\1workflow_run:{LINE_END}"
+    rf"(?=(\1 +))(?:\2.*\n)*?\2workflows: \[({NAMES}|)\]{LINE_END}",
+    re.MULTILINE,
+)
 # Before a folder name: not a letter, digit, _, ., - or /, so "cache" is not found in "teacache" or in
 # "src/mflux/extras/cache/".
 BEFORE_NAME = r"(?<![\w./-])"
@@ -125,6 +135,12 @@ def refers_to_folder(text: str, folder: str) -> bool:
         re.compile(rf"{BEFORE_NAME}{name}-ci-"),
     )
     return any(pattern.search(text) for pattern in patterns)
+
+
+def rerun_list(text: str) -> list[str] | None:
+    """The names in the workflow_run trigger's "workflows:" list, or None when it is not in the one accepted form."""
+    found = RERUN_LIST.search(BLANK_OR_COMMENT_LINE.sub("", text))
+    return found.group(3).split(", ") if found else None
 
 
 def files_mentioning(folder: Path, token: str) -> list[str]:
@@ -283,6 +299,20 @@ def check_folder(root: Path, folder: Path) -> list[str]:
     for other in others:
         if refers_to_folder(ci, other):
             problem(f"{folder.name}.yml refers to {other}/, another plugin's folder")
+
+    rerun = read(workflows / "rerun-lost-jobs.yml")
+    rerun_reason = "so its scheduled jobs that never got a runner are started again"
+    if not rerun:
+        problem(
+            f'add .github/workflows/rerun-lost-jobs.yml with {folder.name} in its "workflows:" list, {rerun_reason}'
+        )
+    elif (names := rerun_list(rerun)) is None:
+        problem(
+            'rerun-lost-jobs.yml must name the test workflows on one line, "workflows: [name, name, ...]", with bare '
+            'names (letters, digits, "-"), directly under "workflow_run:" in its "on:" block'
+        )
+    elif folder.name not in names:
+        problem(f'add {folder.name} to the "workflows:" list in .github/workflows/rerun-lost-jobs.yml, {rerun_reason}')
 
     classifiers = project.get("classifiers", [])
     if folder.name == TEMPLATE_FOLDER:

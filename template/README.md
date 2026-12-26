@@ -24,7 +24,8 @@ describes the rules, and [docs/writing-a-plugin.md](../docs/writing-a-plugin.md)
    links at your folder (`tree/main/<folder>`). Then run `uv lock` in the folder.
 4. Delete the test `test_the_template_wheel_can_never_be_uploaded` from `tests/test_wheel.py`.
 5. Copy `.github/workflows/template.yml` to `.github/workflows/<folder>.yml`. In it, rename `template` to your
-   folder name, replace the comment at the top, and make the schedule daily, like `teacache.yml`.
+   folder name, replace the comment at the top, and make the schedule daily, like `teacache.yml`. Then add your folder
+   name to the `workflows:` list in `.github/workflows/rerun-lost-jobs.yml`.
 6. Copy `.github/workflows/teacache-release.yml` to `.github/workflows/<folder>-release.yml` and replace `teacache`
    with your folder name everywhere in it. Then remove every mention of mlx-teacache, which the rename turned into
    `mlx-<folder>` or `mlx_<folder>`: the package in `uv pip show`, the `-W` filter for its warning and the comments

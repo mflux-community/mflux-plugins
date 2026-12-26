@@ -207,6 +207,10 @@ template is never published. A plugin's release workflow calls its copy of this 
   blocking them. A red drift step means mflux changed something this package copies or pins: follow "When the drift
   test fails".
 
+When the only jobs that did not pass in a scheduled test run on `main` are ones that got no macOS runner,
+`.github/workflows/rerun-lost-jobs.yml` starts them again, once. A plugin's test workflow must be in that file's
+`workflows:` list; the checker fails when the plugin's folder is missing from it.
+
 ## Pull requests
 
 - One topic per pull request. Tests, ruff, ty and the checker pass.
