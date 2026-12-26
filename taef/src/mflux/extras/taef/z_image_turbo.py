@@ -9,7 +9,7 @@ from mflux.models.z_image.cli import z_image_turbo_generate
 from mflux.models.z_image.cli.z_image_turbo_generate import CONDITIONAL_OPTIONS, IGNORED_OPTIONS, ZImageTurboCommand
 from mflux.models.z_image.variants.z_image import ZImage
 
-from ._core import Adapter, add_taef_arguments, run
+from ._core import Adapter, add_taef_arguments, graceful_stop, run
 
 __all__ = [
     "ADAPTER",
@@ -54,5 +54,6 @@ ADAPTER = Adapter(
 )
 
 
+@graceful_stop
 def main() -> None:
     run(ADAPTER)

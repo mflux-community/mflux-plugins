@@ -353,6 +353,21 @@ def memory_notice(command: str, args: Namespace) -> str | None:
     )
 
 
+def graceful_stop(main: Callable[[], None]) -> Callable[[], None]:
+    """The decorator mflux puts on its own commands' main(): once mflux's callbacks are registered, SIGTERM stops
+    the run at the end of the current step or of the next one. mflux 0.24.0 does not have it; there main is returned
+    unchanged and SIGTERM ends it at once."""
+    try:
+        # The locked mflux, 0.24.0, is the one ty reads, and it does not have the module.
+        from mflux.cli.graceful_shutdown import GracefulShutdown  # ty: ignore[import-not-found]
+    except ModuleNotFoundError as exc:
+        # Only the module itself may be missing. Any other failed import is a broken mflux, and is raised.
+        if exc.name != "mflux.cli.graceful_shutdown":
+            raise
+        return main
+    return GracefulShutdown.cli_entrypoint(main)
+
+
 def run(adapter: Adapter) -> None:
     parser = adapter.build_parser()
     args = parser.parse_args()
@@ -387,10 +402,13 @@ def run(adapter: Adapter) -> None:
         model.callbacks.register(preview)
         memory_saver = CallbackManager.register_callbacks(args=args, model=model, latent_creator=adapter.latent_creator)
         for seed in args.seed:
+            # Before the start line: from mflux 0.25.0 on, this raises a stop that arrived while the seed before was
+            # decoded or saved, and then this seed gets no preview.
+            prompt = PromptUtil.read_prompt(args)
             # Always a Path: the callback derives its numbered-frame names from save_to.
             preview.save_to = preview_path(args, seed)
             print(start_line(preview.save_to, options, variant))
-            image = adapter.generate(model, args, seed, PromptUtil.read_prompt(args))
+            image = adapter.generate(model, args, seed, prompt)
             image.save(path=args.output.format(seed=seed), export_json_metadata=args.metadata)
     except (StopImageGenerationException, PromptFileReadError) as exc:
         print(exc)

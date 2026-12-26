@@ -125,6 +125,10 @@ Exit codes:
   decoder`), or the model failed to load (mflux's error and traceback), or the run failed after the model loaded (the
   traceback is printed).
 - 2: the plugin's checks or mflux's argument checks refused the request before the model loaded.
+- SIGTERM: the process ends by signal 15 (a shell shows 143). On mflux 0.24.0 it ends at once. On mflux 0.25.0, once
+  the model has loaded and generation is about to start, the first SIGTERM stops the run at the end of the current step
+  or of the next one, with no image for that seed or any later one. An image already being decoded or saved is
+  finished, and previews already written stay. An earlier SIGTERM, or a second one, ends the command at once.
 
 If a preview fails during a run (a decode error, a folder you can't write to), the command prints one warning on
 stderr, stops previews for that seed and finishes the image. The plugin writes nothing into the image's metadata or the
@@ -132,9 +136,10 @@ stderr, stops previews for that seed and finishes the image. The plugin writes n
 
 ## Checked on real weights
 
-On 2026-11-09, in the single-seed 512×512 runs, the saved image was pixel-identical to the plain mflux command's
-(checked by hand, no committed record). The commands, the machine and every result are on the
-[details page](https://github.com/mflux-community/mflux-plugins/blob/main/taef/docs/details.md).
+On 2026-11-09, with mflux 0.24.0, the saved image of each single-seed 512×512 run was pixel-identical to the plain
+mflux command's (checked by hand, no committed record). The commands, the machine and every result are on the
+[details page](https://github.com/mflux-community/mflux-plugins/blob/main/taef/docs/details.md). No run on real weights
+has been made on mflux 0.25.0.
 
 ## What it doesn't do
 
@@ -156,7 +161,12 @@ pip install mflux-taef mflux-teacache
 ```
 
 They don't combine on the command line: `mflux-generate-z-image-teacache` has no `--taef-preview`, and the TAEF
-commands don't skip steps. The libraries do work together from Python. TeaCache supports Z-Image base, not Turbo:
+commands don't skip steps. The libraries do work together from Python. TeaCache supports Z-Image base, not Turbo.
+
+On mflux 0.24.0, `quantize=8` below quantizes the original weights at load, which is what TeaCache was measured on.
+mflux 0.25.0 loads a published 8-bit copy instead, unless the Hugging Face cache holds the complete original weights
+and not that copy; TeaCache has not been measured on the copy. To get the original weights there, add
+`model_path="Tongyi-MAI/Z-Image"` to the `ZImage(...)` call.
 
 ```python
 from pathlib import Path

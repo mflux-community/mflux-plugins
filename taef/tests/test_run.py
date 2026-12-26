@@ -20,6 +20,8 @@ from mflux.models.common.resolution.path_resolution import PathResolution
 from mflux.models.z_image.cli import z_image_generate, z_image_turbo_generate
 from mflux.utils.exceptions import ModelConfigError, StopImageGenerationException
 from mflux.utils.generated_image import GeneratedImage
+from mflux.utils.prompt_util import PromptUtil
+from mlx_taef.integrations.mflux import LivePreviewCallback
 
 from mflux.extras.taef import z_image, z_image_turbo
 
@@ -243,7 +245,7 @@ def test_turbo_warns_ignored_guidance_before_load(run_command, tmp_path: Path) -
     assert len(FakeZImage.instances) == 1  # the run did load the model, after the warning
 
 
-# --small-text-encoder is an option of mflux's own Z-Image Turbo parser from mflux main e9a5fd7 on; the Turbo command
+# --small-text-encoder is an option of mflux's own Z-Image Turbo parser from mflux 0.25.0 on; the Turbo command
 # reaches it through z_image_turbo_generate.build_parser() and ZImageTurboCommand.load with no plugin code.
 TURBO_HAS_SMALL_TEXT_ENCODER = any(
     "--small-text-encoder" in action.option_strings for action in z_image_turbo_generate.build_parser()._actions
@@ -477,6 +479,16 @@ def before_paths() -> list[object]:
     return [value for kind, value in preview.events if kind == "before"]
 
 
+def test_the_fake_preview_has_the_hooks_of_the_real_one() -> None:
+    """Bug: mlx-taef's callback gains a hook (call_interrupt, say) or loses one, and FakeLivePreview keeps the old set.
+    mflux calls each call_* method a callback has, so the tests here would run without the new one and not show it."""
+
+    def hooks(callback: type) -> set[str]:
+        return {name for name in dir(callback) if name.startswith("call_")}
+
+    assert hooks(FakeLivePreview) == hooks(LivePreviewCallback)
+
+
 @pytest.mark.parametrize("adapter", ADAPTERS)
 def test_preview_is_built_before_the_model_loads_without_the_model(run_command, adapter) -> None:
     """Bug: run() builds the callback after load() (so a missing decoder is found only after the 6-20 GB model
@@ -566,6 +578,31 @@ def test_start_line_comes_before_each_generation(run_command, monkeypatch, capsy
     run_command([*PREVIEW_BASE, "--seed", "1", "2"], adapter)
     assert ["TAEF preview: image_seed_1.preview.png" in out for out in printed_at_generate] == [True, False]
     assert ["TAEF preview: image_seed_2.preview.png" in out for out in printed_at_generate] == [False, True]
+
+
+@pytest.mark.parametrize("adapter", ADAPTERS)
+def test_a_stop_between_two_seeds_names_no_preview_for_the_second(
+    run_command, monkeypatch, capsys, tmp_path: Path, adapter
+) -> None:
+    """Bug: run() prints a seed's start line before it reads the prompt. From mflux 0.25.0 on, read_prompt raises a stop
+    that arrived while the seed before was decoded or saved, so the line names a preview of a seed that never runs."""
+    stop = "Stopping image generation (SIGTERM)"
+    first, second = tmp_path / "image_seed_1.png", tmp_path / "image_seed_2.png"
+
+    def read_prompt(args) -> str:
+        if first.exists():
+            raise StopImageGenerationException(stop)
+        return args.prompt
+
+    monkeypatch.setattr(PromptUtil, "read_prompt", read_prompt)
+    run_command([*PREVIEW_BASE, "--seed", "1", "2"], adapter)
+    lines = capsys.readouterr().out.splitlines()
+    assert [line for line in lines if line.startswith("TAEF preview")] == [
+        "TAEF preview: image_seed_1.preview.png, every step (zimage decoder)"
+    ]
+    assert lines.count(stop) == 1
+    assert first.is_file()
+    assert not second.exists()
 
 
 @pytest.mark.parametrize("adapter", ADAPTERS)
