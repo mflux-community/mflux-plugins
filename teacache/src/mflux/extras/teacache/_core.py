@@ -312,8 +312,8 @@ def graceful_stop(main: Callable[[], None]) -> Callable[[], None]:
     the run at the end of the current step or of the next one. mflux 0.24.0 does not have it; there main is returned
     unchanged and SIGTERM ends it at once."""
     try:
-        # The locked mflux, 0.24.0, is the one ty reads, and it does not have the module.
-        from mflux.cli.graceful_shutdown import GracefulShutdown  # ty: ignore[import-not-found]
+        # mflux has this module from 0.25.0 on, so the locked mflux, the one ty reads, has it.
+        from mflux.cli.graceful_shutdown import GracefulShutdown
     except ModuleNotFoundError as exc:
         # Only the module itself may be missing. Any other failed import is a broken mflux, and is raised.
         if exc.name != "mflux.cli.graceful_shutdown":

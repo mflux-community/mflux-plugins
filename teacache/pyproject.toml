@@ -98,7 +98,7 @@ addopts = "-ra --strict-markers"
 filterwarnings = [
     "error",
     # A newer mflux than mlx-teacache has verified only warns for users, so it only warns here too. Reviewed for
-    # mflux 0.24.0 with mlx-teacache 0.18.1 (verified up to mflux 0.24.0): the warning does not fire on that pair.
+    # mflux 0.25.0 with mlx-teacache 0.18.2 (verified up to mflux 0.25.0): the warning does not fire on that pair.
     # This entry is for the mflux-main job and for any mflux newer than the library has verified; that job went red
     # on this warning on 2026-10-27 and 2026-10-28, before the entry existed. A new locked pair means reviewing this
     # entry again.

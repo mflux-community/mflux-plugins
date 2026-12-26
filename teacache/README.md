@@ -189,18 +189,22 @@ for Qwen-Image-2512 yet.
 - mlx-teacache 0.18.1 or newer. With an older one, every Z-Image run on mflux 0.25.0 stops after the weights load, with
   a `TypeError`, exit code 1 and no image, because
   [mflux PR 1021](https://github.com/mflux-community/mflux/pull/1021) added an argument it does not accept. That happens
-  when you upgrade mflux and keep the old mlx-teacache; `pip install -U mflux-teacache` brings a version that works. The
-  Qwen-Image command is not affected.
-- mlx-teacache's `[mflux]` extra is `mflux>=0.24`, and 0.18.1 lists mflux 0.24.0 as its newest checked release, so on
-  0.24.0 there is no warning. On a newer mflux, 0.25.0 included, either command runs and prints a warning that the
-  installed mflux is newer than the checked one, and TeaCache still applies. This holds as long as mflux keeps the
-  command steps this package wraps; a daily test against mflux's main branch catches changes. Under `python -W error`,
-  that warning becomes an error.
+  when you upgrade mflux and keep the old mlx-teacache. To get a version that works, run `uv tool upgrade mflux` with
+  the recommended install (it upgrades every package in that tool environment), or `pip install -U mflux-teacache` in a
+  virtual environment. If you installed `mflux-teacache` on its own, use `uv tool upgrade mflux-teacache` wherever this
+  list says `uv tool upgrade mflux`. The Qwen-Image command is not affected.
+- mlx-teacache's `[mflux]` extra is `mflux>=0.24`. mlx-teacache 0.18.2 lists mflux 0.25.0 as its newest checked release,
+  and 0.18.1 lists 0.24.0; neither warns on an mflux up to the release it lists. On an mflux newer than your
+  mlx-teacache has checked, both TeaCache commands run and print a warning that the installed mflux is newer than the
+  checked one, and TeaCache still applies. This holds as long as mflux keeps the command steps this package wraps; a
+  daily test against mflux's main branch catches changes. Under `python -W error`, that warning becomes an error. If you
+  see the warning on mflux 0.25.0, run `uv tool upgrade mflux`, or `pip install -U mlx-teacache` in a virtual
+  environment.
 
-What was run: the offline tests (fakes and a tiny random transformer, for both models) cover mflux 0.24.0 and 0.25.0
-with mlx-teacache 0.18.1. No run on real weights has been made on mflux 0.25.0. The Qwen-Image runs on real weights on
-mflux 0.24.0 were measured with mlx-teacache 0.14.0 and have not been repeated on a newer mlx-teacache. The Z-Image
-command has only the offline tests.
+What was run: the offline tests (fakes and a tiny random transformer, for both models) ran on mflux 0.24.0 with
+mlx-teacache 0.18.1, and on mflux 0.25.0 with mlx-teacache 0.18.2. No run on real weights has been made on mflux 0.25.0.
+The Qwen-Image runs on real weights on mflux 0.24.0 were measured with mlx-teacache 0.14.0 and have not been repeated
+on a newer mlx-teacache. The Z-Image command has only the offline tests.
 
 mflux's other options pass through unchanged, `--float32` on the Z-Image command included.
 

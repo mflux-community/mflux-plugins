@@ -140,8 +140,8 @@ def rearmed_untested_mflux_warning() -> Iterator[None]:
     reset_untested_mflux_warning()
 
 
-# The pair the lock holds, reviewed together: mlx-teacache 0.18.1 verified mflux up to 0.24.0.
-REVIEWED_PAIR = ("0.24.0", "0.18.1")
+# The pair the lock holds, reviewed together: mlx-teacache 0.18.2 verified mflux up to 0.25.0.
+REVIEWED_PAIR = ("0.25.0", "0.18.2")
 
 
 def locked_versions(*names: str) -> tuple[str, ...]:
@@ -177,8 +177,8 @@ def test_the_untested_mflux_filter_names_the_class_where_the_library_exports_it(
 @pytest.mark.usefixtures("rearmed_untested_mflux_warning")
 def test_the_reviewed_pair_runs_without_the_untested_mflux_warning(run_command, monkeypatch, tmp_path: Path) -> None:
     """Bug: the library starts warning on the mflux it says it verified, so every run of the locked pair tells the
-    user it is unchecked. Any other installed pair (the mflux-main and mlx-teacache-main jobs, the wheel test)
-    skips."""
+    user it is unchecked. Any other installed pair skips; the mflux-main and mlx-teacache-main jobs and the wheel
+    test can have one."""
     installed = (importlib.metadata.version("mflux"), importlib.metadata.version("mlx-teacache"))
     if installed != REVIEWED_PAIR:
         pytest.skip(f"checks the reviewed pair {REVIEWED_PAIR} (mflux, mlx-teacache); this run has {installed}")

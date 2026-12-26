@@ -192,9 +192,11 @@ if mflux moves one and renames the other in the same release, its SIGTERM test i
   ([mflux PR 890](https://github.com/mflux-community/mflux/pull/890)).
   Never give an mflux requirement an upper bound here, because a newer mflux runs and warns. `tests/test_wheel.py`
   checks this.
-- mlx-teacache 0.18.1 records mflux 0.24.0 as its newest checked release. It prints no warning there. On a newer
-  mflux it issues `TeaCacheUntestedMfluxWarning` and TeaCache still applies. The test run shows that warning instead of
-  failing on it (`filterwarnings` in `pyproject.toml`); the release job's wheel test installs the newest mflux.
+- mlx-teacache 0.18.2 records mflux 0.25.0 as its newest checked release, and 0.18.1 records 0.24.0. Neither warns on
+  the release it records. On an mflux newer than the installed mlx-teacache has checked, it issues
+  `TeaCacheUntestedMfluxWarning` and TeaCache still applies; on mflux 0.25.0, `pip install -U mlx-teacache` ends the
+  warning. The test run shows that warning instead of failing on it (`filterwarnings` in `pyproject.toml`); the release
+  job's wheel test installs the newest mflux.
 - All of them come from PyPI. Don't add a `sources` table under `[tool.uv]`, or any git or path source, to a committed
   file.
 - `ruff` and `ty` are pinned exactly. After you change `pyproject.toml`, run `uv lock` and
