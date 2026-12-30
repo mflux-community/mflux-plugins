@@ -1,0 +1,39 @@
+name: rerun-lost-jobs
+
+# GitHub sometimes finds no macOS runner for a scheduled job and cancels it, which fails the run although nothing was
+# tested. This starts such jobs again, once. A run with a real failure is left alone: scripts/rerun_lost_jobs.py decides.
+
+on:
+  # This trigger runs with write access to Actions, so the job uses only code from the default branch and takes nothing
+  # from the finished run except its id.
+  workflow_run:
+    workflows: [taef, teacache, template]  # every plugin's test workflow; scripts/check_plugins.py checks the list
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  rerun:
+    # The second attempt completes too and triggers this workflow again; run_attempt == 1 keeps that from looping.
+    # The repository name keeps forks out.
+    if: >-
+      github.repository == 'mflux-community/mflux-plugins'
+      && github.event.workflow_run.event == 'schedule'
+      && github.event.workflow_run.run_attempt == 1
+      && github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read  # check out the script
+      actions: write  # read the run and its jobs, and start them again
+      checks: read  # read the annotation that tells a lost job from a cancelled one
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the jobs that never got a runner again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python3 scripts/rerun_lost_jobs.py "$RUN_ID"

@@ -14,7 +14,9 @@ it before you change that folder. Before you write or change a plugin, read `doc
   Its ruff version equals the plugins' `ruff==` dev pin, and the checker fails the job when they differ; change them
   together. `<folder>.yml` runs when its folder changes and once a day (`template.yml`: once a week); published
   plugins also have `<folder>-release.yml`, which runs on their tags and calls `<folder>.yml` to test before it
-  publishes.
+  publishes. When the only jobs that did not pass in a scheduled test run on `main` are ones that got no macOS runner,
+  `rerun-lost-jobs.yml` starts them again, once; its `workflows:` list must name every plugin's test workflow, and the
+  checker fails when a folder is missing from it.
 - A new plugin starts as a copy of `template/`, renamed. Its folder name is lowercase letters and digits only,
   starting with a letter, and it is the plugin's name everywhere: `mflux.extras.<folder>`, `mflux-<folder>`, the
   command suffix `-<folder>`, the tags `<folder>-v*` and the environment `pypi-<folder>`.

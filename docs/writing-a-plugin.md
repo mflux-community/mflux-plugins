@@ -81,6 +81,7 @@ only, starts with a letter and is not a Python keyword.[^folder]
 | Release tag | `<name>-v<version>` | `foobar-v0.1.0` |
 | GitHub environment for PyPI | `pypi-<name>` | `pypi-foobar` |
 | Workflows | `<name>.yml` and `<name>-release.yml` | `.github/workflows/foobar.yml` |
+| Re-run list entry | `<name>`, in the `workflows:` list of `rerun-lost-jobs.yml` | `foobar` |
 | CODEOWNERS line | `/<name>/ @<handle>` + the `*` line's handles | `/foobar/ @your-handle` + those handles |
 
 Before you pick a name, check the Plugins table in the root [README.md](../README.md) and PyPI for `mflux-<name>`.
@@ -292,6 +293,14 @@ A red `mflux-main` job means mflux's `main` branch changed something the plugin 
 request, but the scheduled run fails for real, so GitHub notifies you. If its drift step is red, read mflux's diff.
 A plugin whose library has a public `main` branch can add a `<library>-main` job that works the same way; teacache
 has one for mlx-teacache.
+
+GitHub sometimes finds no macOS runner for a job and cancels it after about 15 minutes, before its first step, so the
+run shows as failed although no test failed. When such jobs are the only ones that did not pass in a scheduled run of
+`<name>.yml` on `main`, `.github/workflows/rerun-lost-jobs.yml` starts them again, once. It leaves a run with a real
+failure alone, as well as pull request, push, manual and release runs, where the failed jobs have to be re-run by hand.
+The same goes for jobs that get no runner on the second attempt either. The re-run's `workflows:` list must name
+your plugin's test workflow. Write the list on one line with bare names, like `workflows: [taef, teacache, template]`.
+The checker accepts only that form, and it fails when a plugin folder is missing from the list.
 
 Workflow files live in `.github/`, which the `*` line in CODEOWNERS assigns to the repository's maintainers. A change to
 your workflows needs their review. The merge rules are under "Pull requests" in [CONTRIBUTING.md](../CONTRIBUTING.md).
