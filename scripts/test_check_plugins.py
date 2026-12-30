@@ -1004,6 +1004,11 @@ def test_a_folder_missing_from_the_rerun_workflow_is_refused(tmp_path: Path, fol
     )
 
 
+def test_an_empty_rerun_list_has_no_names() -> None:
+    """Bug: an empty list is read as one name without letters."""
+    assert check_plugins.rerun_list(rerun_workflow("[]")) == []
+
+
 def test_a_repository_without_the_rerun_workflow_is_refused(tmp_path: Path) -> None:
     """Bug: rerun-lost-jobs.yml is deleted or renamed, the list check has nothing to read, and passes."""
     make_repo(tmp_path, "demo")

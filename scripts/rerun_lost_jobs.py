@@ -84,9 +84,11 @@ def is_lost(repository: str, job: dict[str, Any], *, last_read: bool) -> bool:
     """True when GitHub cancelled the job, which never started, because it found no runner for it."""
     # The id of a job is also the id of its check run.
     annotations = get(f"repos/{repository}/check-runs/{job['id']}/annotations?per_page={PAGE_SIZE}")
-    if not annotations and not last_read:
-        raise Unfinished(f"job {job['name']!r} has no annotations")
-    return any(LOST_MESSAGE in annotation["message"] for annotation in annotations)
+    if any(LOST_MESSAGE in (annotation.get("message") or "") for annotation in annotations):
+        return True
+    if not last_read:
+        raise Unfinished(f"job {job['name']!r} has no annotation with the runner message")
+    return False
 
 
 def decide_once(repository: str, run_path: str, *, last_read: bool) -> tuple[bool, str]:

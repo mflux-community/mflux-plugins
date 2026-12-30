@@ -140,7 +140,9 @@ def refers_to_folder(text: str, folder: str) -> bool:
 def rerun_list(text: str) -> list[str] | None:
     """The names in the workflow_run trigger's "workflows:" list, or None when it is not in the one accepted form."""
     found = RERUN_LIST.search(BLANK_OR_COMMENT_LINE.sub("", text))
-    return found.group(3).split(", ") if found else None
+    if not found:
+        return None
+    return found.group(3).split(", ") if found.group(3) else []
 
 
 def files_mentioning(folder: Path, token: str) -> list[str]:

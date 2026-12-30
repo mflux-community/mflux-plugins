@@ -207,24 +207,36 @@ def test_a_green_run_is_left_alone(github: FakeGitHub, capsys: pytest.CaptureFix
 
 
 @pytest.mark.parametrize(
-    ("annotations", "waits"), [([], [20, 20]), ([CAPACITY], [])], ids=["none", "capacity-notice-only"]
+    "unread",
+    [{"annotation_level": "failure", "message": None}, {"annotation_level": "failure"}],
+    ids=["null", "missing"],
 )
+def test_an_annotation_without_a_message_is_passed_over(github: FakeGitHub, unread: dict) -> None:
+    """Bug: a message that is null or missing ends the script with a traceback, so the lost job stays lost."""
+    job = github.add_lost("mlx-taef-main")
+    github.annotations[job["id"]] = [unread, NOT_ACQUIRED]
+    assert rerun_lost_jobs.main([RUN_ID]) == 0
+    assert github.posts == [RERUN]
+
+
+@pytest.mark.parametrize("annotations", [[], [CAPACITY]], ids=["none", "capacity-notice-only"])
 def test_a_cancelled_job_without_the_runner_message_stops_the_re_run(
-    github: FakeGitHub, capsys: pytest.CaptureFixture[str], annotations: list[dict], waits: list[int]
+    github: FakeGitHub, capsys: pytest.CaptureFixture[str], annotations: list[dict]
 ) -> None:
     """Bug: any job cancelled before its first step counts as lost (or the notice about long queues is enough), so a run
-    that a maintainer cancelled in the queue comes back. Without any annotation the script asks three times first."""
+    that a maintainer cancelled in the queue comes back. The script reads three times before it gives up on the
+    message."""
     github.add_lost("mlx-taef-main")
     job = github.add_lost("mflux-main")
     github.annotations[job["id"]] = annotations
     assert rerun_lost_jobs.main([RUN_ID]) == 0
     assert github.posts == []
-    assert github.waits == waits
+    assert github.waits == [20, 20]
     assert said(capsys) == "no re-run: job 'mflux-main' ended 'cancelled' and is not a lost job"
 
 
 def unfinished_run(github: FakeGitHub) -> Callable[[], object]:
-    """One lost job in a run that GitHub still calls in_progress. Returns what finishes it, as the next two do."""
+    """One lost job in a run that GitHub still calls in_progress. Returns what finishes it, as the next three do."""
     github.add_lost("mflux-main")
     github.run["status"] = "in_progress"
     return lambda: github.run.update(status="completed")
@@ -244,7 +256,15 @@ def missing_annotations(github: FakeGitHub) -> Callable[[], object]:
     return lambda: github.annotations.update({job["id"]: annotations})
 
 
-@pytest.mark.parametrize("unfinished", [unfinished_run, unfinished_job, missing_annotations])
+def missing_runner_message(github: FakeGitHub) -> Callable[[], object]:
+    """One lost job that has the capacity notice, but not the runner message yet."""
+    job = github.add_lost("mflux-main")
+    annotations = github.annotations[job["id"]]
+    github.annotations[job["id"]] = [CAPACITY]
+    return lambda: github.annotations.update({job["id"]: annotations})
+
+
+@pytest.mark.parametrize("unfinished", [unfinished_run, unfinished_job, missing_annotations, missing_runner_message])
 @pytest.mark.parametrize("waits", [[20], [20, 20]], ids=["second-read", "third-read"])
 def test_data_that_github_finishes_late_is_read_again(
     github: FakeGitHub,
