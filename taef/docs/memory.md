@@ -32,20 +32,20 @@ rise (0.7 to 0.95 GiB); this run did not time them or break that rise down furth
 covers the whole process, and mflux applies the 1 GB limit after the model loads, so the recorded peak can sit a little
 above 1 GB.
 
-The figures come from an Apple M1 Max with 32 GB, macOS 27.2.1, Python 3.13.12, MLX 0.32.3, mflux 0.24.0, mlx-taef
-0.9.0 and mflux-taef 0.1.0 plus the unreleased stderr note, at commit
-[`ca9df95`](https://github.com/mflux-community/mflux-plugins/commit/ca9df952d388f16fe7c1701ef9b8671de56dac51). The
-plugin's code and the script in this repository differ from that commit only in the script's input checks, its error
-paths and how it looks up the model revision in the cache, and in the wording of the stderr note. The lock has since
-moved to newer MLX and mlx-taef releases, so a run from a current checkout uses those, and its records name them. The run went
-overnight from 2026-11-16 to 2026-11-17 (the summary file gives the first and last start times in UTC) with
-`--ceiling-gib 20`, a 20 GiB limit for the script's watchdog. The script's default is the lower of memory minus 4
-GiB and MLX's recommended working set. Every run was 1024×1024, 8 steps, seed 42, with the prompt "a red apple on
-a wooden table", in one cold process per run, model load included. Turbo is
-`mflux-community/z-image-turbo-mflux-q4`. Base is `mflux-community/z-image-base-mflux-q4` with
-`--base-model z-image --guidance 4.0`. Each setting ran 3 times, and the table shows medians. The differences are taken
-before rounding, so one can differ by 0.01 from the difference of the two displayed cells. The run's logs and images
-are not included. The summary and the records of every run:
+The figures come from an Apple M1 Max with 32 GB, macOS 27.2.1, Python 3.13.12, MLX 0.32.3, mflux
+0.24.0, mlx-taef 0.9.0 and mflux-taef 0.1.0 plus the unreleased stderr note, at commit
+[`ca9df95`](https://github.com/mflux-community/mflux-plugins/commit/ca9df952d388f16fe7c1701ef9b8671de56dac51).
+The plugin's code and the script in this repository differ from that commit only in the script's input checks, its
+error paths and how it looks up the model revision in the cache, in the wording of the stderr note, and in how SIGTERM
+stops a run. The lock has since moved to newer MLX, mflux and mlx-taef releases, so a run from a current checkout uses
+those, and its records name them. The run went overnight from 2026-11-16 to 2026-11-17 (the summary file gives the first
+and last start times in UTC) with `--ceiling-gib 20`, a 20 GiB limit for the script's watchdog. The script's default is
+the lower of memory minus 4 GiB and MLX's recommended working set. Every run was 1024×1024, 8 steps, seed 42, with the
+prompt "a red apple on a wooden table", in one cold process per run, model load included. Turbo is
+`mflux-community/z-image-turbo-mflux-q4`. Base is `mflux-community/z-image-base-mflux-q4` with `--base-model z-image
+--guidance 4.0`. Each setting ran 3 times, and the table shows medians. The differences are taken before rounding, so
+one can differ by 0.01 from the difference of the two displayed cells. The run's logs and images are not included. The
+summary and the records of every run:
 
 - https://github.com/mflux-community/mflux-plugins/blob/main/taef/benchmarks/preview-memory-2026-11-17/summary.txt
 - https://github.com/mflux-community/mflux-plugins/tree/main/taef/benchmarks/preview-memory-2026-11-17/records/
