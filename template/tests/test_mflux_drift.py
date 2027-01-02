@@ -37,7 +37,8 @@ import mflux
 from mflux.extras.myplugin import _core, z_image
 
 # The reviewed mflux source: PyPI 0.24.0 (tag v.0.24.0, commit 8a7fd0a), the oldest release this package supports,
-# reviewed on 2026-10-28 on CPython 3.13. CI checks every digest on CPython 3.11 and 3.13.
+# reviewed on 2026-10-28 on CPython 3.13. The test job in CI checks the digests of the locked mflux only, on CPython
+# 3.11 and 3.13; the lock has moved past 0.24.0.
 RELEASED_0_24 = "mflux v.0.24.0 released"
 # mflux main has moved past 0.24.0, and the template's mflux-main CI job checks main, so main needs a label of its
 # own. Reviewed: 17b47e9, where the only pinned part that moved since 0.24.0 is ZImage.generate_image: it now builds
